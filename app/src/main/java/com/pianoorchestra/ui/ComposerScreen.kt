@@ -158,7 +158,8 @@ fun ComposerScreen(app: App, lang: String, onBack: () -> Unit, onPlayAlong: (Str
     /** Quatre idées courtes, de styles différents si elle n'en a pas demandé un, à écouter avant de choisir. */
     fun ideas() {
         if (busy) return
-        val q = text.trim().ifBlank { context.getString(R.string.ex_1) }
+        // rien d'écrit : quatre idées libres (style, tonalité, tempo au hasard)
+        val q = text.trim().ifBlank { if (lang == "ru") "идея" else "idée" }
         busy = true
         app.player.stop()
         scope.launch {
@@ -168,8 +169,15 @@ fun ComposerScreen(app: App, lang: String, onBack: () -> Unit, onPlayAlong: (Str
                     val seed = System.nanoTime()
                     val styles = if (req.style != null) List(4) { req.style }
                         else listOf("ballade", "pop", "bossa", "valse", "jazz", "rock").shuffled(kotlin.random.Random(seed)).take(4)
+                    val titles = HashSet<String>()
                     styles.mapIndexed { i, st ->
-                        val p = com.pianoorchestra.compose.Composer.compose(req.copy(style = st, length = com.pianoorchestra.compose.Composer.Length.SHORT), seed + i * 7919)
+                        // des titres tous différents
+                        var k = 0
+                        var p: Plan
+                        do {
+                            p = com.pianoorchestra.compose.Composer.compose(req.copy(style = st, length = com.pianoorchestra.compose.Composer.Length.SHORT), seed + i * 7919 + k * 104729)
+                            k++
+                        } while (!titles.add(p.title) && k < 8)
                         p to Arranger.render(p)
                     }
                 }.getOrNull()
