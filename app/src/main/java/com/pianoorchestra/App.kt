@@ -221,6 +221,9 @@ class App : Application() {
     val lastSaved = MutableStateFlow<String?>(null)
     /** Captures d'écran automatiques : ouvrir le lecteur directement en « notes qui tombent ». */
     var demoFalling = false
+    /** Captures d'écran : la main travaillée (0 les deux) et le plan « Apprendre » ouvert. */
+    var demoHand = 0
+    var demoLearn = false
 
     // ------------------------------------------------------------------ échange avec l'ordinateur
     data class ExchangeLog(val kind: com.pianoorchestra.exchange.ExchangeServer.Kind, val name: String, val from: String, val time: Long)

@@ -26,6 +26,8 @@ for lang in fr ru; do
   shot "tablette-${lang}-2-clavier" --es po_lang $lang --es po_screen keyboard
   shot "tablette-${lang}-3-morceaux" --es po_lang $lang --es po_screen playalong
   WAIT=10 shot "tablette-${lang}-4-groupe" --es po_lang $lang --ei po_song 0
+  WAIT=10 shot "tablette-${lang}-19-apprendre-main-droite" --es po_lang $lang --ei po_song 0 --ei po_hand 1 --ez po_learn true
+  WAIT=14 shot "tablette-${lang}-20-quatre-idees" --es po_lang $lang --es po_screen composer --es po_compose batch
   shot "tablette-${lang}-5-reglages" --es po_lang $lang --es po_screen settings
   WAIT=14 shot "tablette-${lang}-8-partition" --es po_lang $lang --ei po_song 100
   WAIT=8 shot "tablette-${lang}-10-echange" --es po_lang $lang --es po_screen exchange

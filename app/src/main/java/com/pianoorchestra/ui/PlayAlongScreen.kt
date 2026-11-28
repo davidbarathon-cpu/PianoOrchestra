@@ -451,8 +451,10 @@ private fun PlayerView(app: App, lang: String, song: Song, onBack: () -> Unit, o
     val context = LocalContext.current
 
     val parts = remember(song) { song.parts.filter { it.noteCount > 0 } }
-    var userPart by remember(song) { mutableIntStateOf(defaultUserPart(song)) }
-    var hand by remember(song) { mutableIntStateOf(0) }
+    var userPart by remember(song) { mutableIntStateOf(
+        if (app.demoHand != 0) song.parts.filter { it.program < 8 && !it.isDrums && it.noteCount > 0 }.maxByOrNull { it.noteCount }?.index ?: defaultUserPart(song)
+        else defaultUserPart(song)) }
+    var hand by remember(song) { mutableIntStateOf(app.demoHand) }
     var transpose by remember(song) { mutableIntStateOf(0) }
     val twoHands = remember(song, userPart) { userPart >= 0 && song.parts.getOrNull(userPart)?.let { it.program < 8 && !it.isDrums } == true }
     val muted = remember(song) { mutableStateListOf(*Array(song.parts.size) { false }) }
@@ -466,7 +468,8 @@ private fun PlayerView(app: App, lang: String, song: Song, onBack: () -> Unit, o
     var loopA by remember(song) { mutableStateOf(-1.0) }
     var falling by rememberSaveable { mutableStateOf(app.demoFalling) }
     // apprendre le morceau (repris de Riffmaker) : un plan de travail, chaque étape règle le lecteur en un geste
-    var learnOpen by rememberSaveable { mutableStateOf(false) }
+    var learnOpen by rememberSaveable { mutableStateOf(app.demoLearn) }
+    LaunchedEffect(song) { if (app.demoHand != 0 && userPart >= 0) app.player.setHands(userPart, app.demoHand) }
     val learnDone = remember(song) { mutableStateListOf<Int>() }
     val passages = remember(song, userPart) { hardPassages(song, if (userPart >= 0) userPart else defaultUserPart(song)) }
     fun learn(step: Int, passage: Passage? = null) {

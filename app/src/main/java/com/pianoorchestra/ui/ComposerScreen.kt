@@ -203,7 +203,8 @@ fun ComposerScreen(app: App, lang: String, onBack: () -> Unit, onPlayAlong: (Str
     LaunchedEffect(autoRequest) {
         val ex = listOf(R.string.ex_1, R.string.ex_2, R.string.ex_3, R.string.ex_4, R.string.ex_5, R.string.ex_6)
         val q = autoRequest?.toIntOrNull()?.let { n -> ex.getOrNull(n - 1)?.let { context.getString(it) } } ?: autoRequest
-        if (!q.isNullOrBlank()) { text = q; compose() }
+        if (autoRequest == "batch") ideas()
+        else if (!q.isNullOrBlank()) { text = q; compose() }
         // la suite de son idée, demandée depuis le jeu libre
         app.pendingIdea?.let { i ->
             app.pendingIdea = null

@@ -58,6 +58,8 @@ class MainActivity : ComponentActivity() {
         val autoSong = intent.getIntExtra("po_song", -1)
         val autoPlay = intent.getBooleanExtra("po_autoplay", false)
         app.demoFalling = intent.getBooleanExtra("po_falling", false)
+        app.demoHand = intent.getIntExtra("po_hand", 0)
+        app.demoLearn = intent.getBooleanExtra("po_learn", false)
         intent.getStringExtra("po_code")?.let { app.prefs.exchangeCode = it }          // captures : code connu
         val demoCarnet = intent.getIntExtra("po_carnet", -1).takeIf { it >= 0 }
             ?.let { i -> app.library.carnets().getOrNull(i)?.id }
