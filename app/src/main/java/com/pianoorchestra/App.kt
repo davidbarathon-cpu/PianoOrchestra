@@ -135,6 +135,8 @@ class App : Application() {
     lateinit var prefs: Prefs
     lateinit var midi: MidiInput
     lateinit var library: SongLibrary
+    /** Les favoris et les listes de Bermet. */
+    val lists by lazy { com.pianoorchestra.library.Lists(library.songsDir) }
     lateinit var catalog: com.pianoorchestra.library.Catalog
     lateinit var updater: Updater
     lateinit var audio: AudioEngine
@@ -235,13 +237,16 @@ class App : Application() {
             page = { assets.open("exchange/index.html").use { it.readBytes() } },
             settings = { name, value ->
                 when (name) {
-                    "ai-key" -> { prefs.aiKey = value; prefs.aiEnabled = true; true }     // envoyée par Riffmaker
+                    "ai-key" -> { prefs.aiKey = value; prefs.aiEnabled = true; true }     // collée depuis le navigateur de l'ordinateur
                     else -> false
                 }
             },
             onEvent = { e ->
                 exchangeLog.value = (listOf(ExchangeLog(e.kind, e.name, e.from, System.currentTimeMillis())) + exchangeLog.value).take(60)
-                if (e.kind == com.pianoorchestra.exchange.ExchangeServer.Kind.RECEIVED) libraryVersion.value++
+                if (e.kind == com.pianoorchestra.exchange.ExchangeServer.Kind.RECEIVED) {
+                    if (e.name.endsWith(com.pianoorchestra.library.Lists.FILE)) lists.reload()     // ses listes, restaurées
+                    libraryVersion.value++
+                }
             })
     }
 

@@ -301,4 +301,20 @@
     <string name="transpose">Тональность</string>
     <string name="transpose_none">Исходная тональность</string>
     <string name="transpose_value">%1$s полутон(а)</string>
+    <!-- избранное и списки -->
+    <string name="ok">OK</string>
+    <string name="lists_all">Все пьесы</string>
+    <string name="lists_favorites">Избранное</string>
+    <string name="lists_new">Новый список</string>
+    <string name="lists_rename">Переименовать</string>
+    <string name="lists_delete">Удалить список</string>
+    <string name="lists_empty_fav">Пока нет избранного: коснись сердечка у пьесы, чтобы сохранить её здесь.</string>
+    <string name="lists_empty">Список пуст: коснись значка «добавить в список» у пьесы.</string>
+    <string name="lists_add_title">«%1$s» в моих списках</string>
+    <string name="lists_none_yet">Списков пока нет. Создай: «Разучить», «К Новому году»…</string>
+    <string name="lists_name_hint">Разучить, К Новому году…</string>
+    <string name="lists_delete_confirm">Удалить список «%1$s»?</string>
+    <string name="lists_delete_sub">Пьесы останутся в библиотеке, исчезнет только список.</string>
+    <string name="lists_favorite">Избранное</string>
+    <string name="lists_add">Добавить в список</string>
 </resources>

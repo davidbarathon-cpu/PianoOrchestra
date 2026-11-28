@@ -196,11 +196,22 @@ object Composer {
 
     private fun autoTitle(req: Request, style: String, minor: Boolean, rnd: Random): String {
         val ru = req.text.any { it in 'а'..'я' || it in 'А'..'Я' }
-        val fr = listOf("Lumière d'hiver", "Le chemin du soir", "Danse des étoiles", "Promenade", "Nuit de velours", "Matin clair",
-            "Le jardin secret", "Horizon", "Fleur de neige", "Petite mélodie", "Rêverie", "Vent du sud")
-        val rus = listOf("Зимний свет", "Вечерняя дорога", "Танец звёзд", "Прогулка", "Бархатная ночь", "Ясное утро",
-            "Тайный сад", "Горизонт", "Снежный цветок", "Мелодия", "Мечта", "Южный ветер")
-        return (if (ru) rus else fr).random(rnd)
+        // un titre seul, ou le style + une image (« Valse des neiges », « Ballade du soir »…)
+        val fr = listOf("Lumière d'hiver", "Le chemin du soir", "Danse des étoiles", "Nuit de velours", "Matin clair",
+            "Le jardin secret", "Horizon", "Fleur de neige", "Rêverie", "Vent du sud", "Bleu Paris", "Les tilleuls",
+            "Pluie d'été", "La lettre", "Les montagnes", "Au bord de l'eau", "Premier flocon")
+        val frStyle = mapOf("valse" to "Valse", "ballade" to "Ballade", "bossa" to "Bossa", "jazz" to "Blues", "rock" to "Rock", "pop" to "Chanson")
+        val frImg = (if (minor) listOf("de la pluie", "d'automne", "du soir", "des adieux", "de la lune", "des brumes", "de minuit", "des souvenirs")
+            else listOf("du matin", "des neiges", "du printemps", "des étoiles", "du jardin", "de la mer", "du dimanche", "des lumières"))
+        val rus = listOf("Зимний свет", "Вечерняя дорога", "Танец звёзд", "Бархатная ночь", "Ясное утро", "Тайный сад",
+            "Горизонт", "Снежный цветок", "Мечта", "Южный ветер", "Синий Париж", "Летний дождь", "Письмо", "Горы",
+            "У воды", "Первый снег", "Липы")
+        val ruStyle = mapOf("valse" to "Вальс", "ballade" to "Баллада", "bossa" to "Босса", "jazz" to "Блюз", "rock" to "Рок", "pop" to "Песня")
+        val ruImg = (if (minor) listOf("дождя", "осени", "вечера", "прощания", "луны", "тумана", "полуночи", "воспоминаний")
+            else listOf("утра", "снегов", "весны", "звёзд", "сада", "моря", "воскресенья", "огней"))
+        return if (rnd.nextInt(3) == 0) (if (ru) rus else fr).random(rnd)
+            else if (ru) ruStyle.getValue(style) + " " + ruImg.random(rnd)
+            else frStyle.getValue(style) + " " + frImg.random(rnd)
     }
 
     // ------------------------------------------------------------------ modifier un plan sans internet

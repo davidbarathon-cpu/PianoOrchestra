@@ -388,16 +388,18 @@ class FolderStore(private val dir: File) : ExchangeServer.Store {
         fun extension(name: String) = when {
             name.lowercase().endsWith(".plan.json") -> "plan.json"
             name.lowercase().endsWith(".carnet.json") -> "carnet.json"
+            name.lowercase().endsWith(".lists.json") -> "lists.json"
             else -> name.substringAfterLast('.', "").lowercase()
         }
 
-        fun accepted(name: String) = extension(name) in EXTENSIONS || extension(name) == "plan.json" || extension(name) == "carnet.json"
+        fun accepted(name: String) = extension(name) in EXTENSIONS || extension(name) == "plan.json" || extension(name) == "carnet.json" || extension(name) == "lists.json"
 
         fun kind(name: String) = when (extension(name)) {
             "mid", "midi", "kar" -> "midi"
             "pdf" -> "pdf"
             "plan.json" -> "plan"
             "carnet.json" -> "carnet"
+            "lists.json" -> "listes"
             "wav", "mp3", "m4a", "ogg", "flac" -> "audio"
             "gp", "gp3", "gp4", "gp5", "gpx" -> "guitarpro"
             else -> "musicxml"

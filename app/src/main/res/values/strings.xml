@@ -308,4 +308,20 @@
     <string name="transpose">Tonalité</string>
     <string name="transpose_none">Tonalité d’origine</string>
     <string name="transpose_value">%1$s demi-ton(s)</string>
+    <!-- favoris et listes -->
+    <string name="ok">OK</string>
+    <string name="lists_all">Tous les morceaux</string>
+    <string name="lists_favorites">Favoris</string>
+    <string name="lists_new">Nouvelle liste</string>
+    <string name="lists_rename">Renommer</string>
+    <string name="lists_delete">Supprimer la liste</string>
+    <string name="lists_empty_fav">Pas encore de favori : touche le cœur d’un morceau pour le garder ici.</string>
+    <string name="lists_empty">Cette liste est vide : touche l’icône « ajouter à une liste » d’un morceau.</string>
+    <string name="lists_add_title">« %1$s » dans mes listes</string>
+    <string name="lists_none_yet">Pas encore de liste. Crée-en une : « À travailler », « Pour Noël »…</string>
+    <string name="lists_name_hint">À travailler, Pour Noël…</string>
+    <string name="lists_delete_confirm">Supprimer la liste « %1$s » ?</string>
+    <string name="lists_delete_sub">Les morceaux restent dans la bibliothèque, seule la liste disparaît.</string>
+    <string name="lists_favorite">Favori</string>
+    <string name="lists_add">Ajouter à une liste</string>
 </resources>

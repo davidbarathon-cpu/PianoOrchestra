@@ -1,6 +1,18 @@
 package com.pianoorchestra.ui
 
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.runtime.key
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.ui.graphics.Color
@@ -174,6 +186,7 @@ fun defaultUserPart(song: Song): Int {
     return -1
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SongList(
     app: App, lang: String, refresh: Int, onBack: () -> Unit,
@@ -184,6 +197,18 @@ private fun SongList(
     val rehearsals = remember(refresh, arrived) { app.library.carnets() }
     val context = LocalContext.current
     var toDelete by remember { mutableStateOf<SongLibrary.Entry?>(null) }
+    // favoris et listes : « » = tout, FAV = les favoris, sinon le nom d'une liste
+    var listsVer by remember { mutableIntStateOf(0) }
+    var filter by rememberSaveable { mutableStateOf("") }
+    var addTo by remember { mutableStateOf<SongLibrary.Entry?>(null) }
+    var naming by remember { mutableStateOf<String?>(null) }       // nouvelle liste (« ») ou liste à renommer
+    var deletingList by remember { mutableStateOf(false) }
+    val lists = app.lists
+    val names = remember(listsVer, arrived) { lists.names() }
+    if (filter != "" && filter != FAV && filter !in names) filter = ""
+    fun changed() { listsVer++ }
+    val heart: (SongLibrary.Entry) -> Pair<Boolean, () -> Unit> = { e -> lists.isFavorite(e.id) to { lists.toggleFavorite(e.id); changed() } }
+
     Column(Modifier.fillMaxSize()) {
         TopBar(stringResource(R.string.songs_title), onBack) {
             GlassPill(stringResource(R.string.catalog_short), Icons.Rounded.CloudDownload, onClick = onCatalog)
@@ -191,7 +216,52 @@ private fun SongList(
             GlassPill(stringResource(R.string.import_song), Icons.Rounded.Add, onClick = onImport)
             Spacer(Modifier.width(8.dp))
         }
-        LazyVerticalGrid(
+        // les filtres : tout, favoris, ses listes, + nouvelle liste
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
+        ) {
+            Chip(stringResource(R.string.lists_all), selected = filter == "") { filter = "" }
+            key(listsVer) {
+                Chip("♥ " + stringResource(R.string.lists_favorites) + " (${lists.favorites().size})", selected = filter == FAV) { filter = FAV }
+                for (n in names) Chip("☰ $n (${lists.ids(n).size})", selected = filter == n) { filter = n }
+            }
+            Chip("+ " + stringResource(R.string.lists_new), selected = false) { naming = "" }
+        }
+        val listLayout = filter != ""
+        if (listLayout) {
+            // une liste : ses morceaux dans l'ordre, qu'on peut changer
+            val all = remember(refresh, arrived) { app.library.all().associateBy { it.id } }
+            val ids = remember(filter, listsVer, arrived) { if (filter == FAV) lists.favorites() else lists.ids(filter) }
+            val entries = ids.mapNotNull { all[it] }
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(300.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                        SectionTitle(if (filter == FAV) stringResource(R.string.lists_favorites) else filter, Modifier.weight(1f))
+                        if (filter != FAV) {
+                            GlassPill(stringResource(R.string.lists_rename), Icons.Rounded.Edit) { naming = filter }
+                            Spacer(Modifier.width(8.dp))
+                            GlassPill(stringResource(R.string.lists_delete), Icons.Rounded.Delete) { deletingList = true }
+                        }
+                    }
+                }
+                if (entries.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                    Text(stringResource(if (filter == FAV) R.string.lists_empty_fav else R.string.lists_empty), color = Po.Muted, fontSize = 17.sp,
+                        modifier = Modifier.padding(vertical = 24.dp))
+                }
+                items(entries, key = { it.id }) { e ->
+                    SongCard(e, lang, onClick = { onOpen(e) }, heart = heart(e), onLists = { addTo = e },
+                        onUp = if (filter != FAV && entries.first() != e) ({ lists.move(filter, e.id, -1); changed() }) else null,
+                        onDown = if (filter != FAV && entries.last() != e) ({ lists.move(filter, e.id, 1); changed() }) else null)
+                }
+                item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
+            }
+        } else LazyVerticalGrid(
             columns = GridCells.Adaptive(300.dp),
             modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -199,7 +269,7 @@ private fun SongList(
         ) {
             if (rehearsals.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle(stringResource(R.string.songs_rehearsal), Modifier.padding(top = 8.dp)) }
-                items(rehearsals, key = { it.id }) { e -> SongCard(e, lang, onClick = { onOpen(e) }, onDelete = { toDelete = e }) }
+                items(rehearsals, key = { it.id }) { e -> SongCard(e, lang, onClick = { onOpen(e) }, onDelete = { toDelete = e }, heart = heart(e), onLists = { addTo = e }) }
             }
             item(span = { GridItemSpan(maxLineSpan) }) { CatalogBanner(onCatalog) }
             if (mine.isNotEmpty()) {
@@ -207,13 +277,13 @@ private fun SongList(
                 items(mine, key = { it.id }) { e ->
                     SongCard(e, lang, onClick = { onOpen(e) }, onDelete = { toDelete = e }, onShare = {
                         app.library.shareIntent(e)?.let { context.startActivity(android.content.Intent.createChooser(it, null)) }
-                    })
+                    }, heart = heart(e), onLists = { addTo = e })
                 }
             }
             item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle(stringResource(R.string.songs_builtin), Modifier.padding(top = 8.dp)) }
-            items(app.library.builtIn, key = { it.id }) { e -> SongCard(e, lang, onClick = { onOpen(e) }) }
+            items(app.library.builtIn, key = { it.id }) { e -> SongCard(e, lang, onClick = { onOpen(e) }, heart = heart(e), onLists = { addTo = e }) }
             item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle(stringResource(R.string.songs_scores), Modifier.padding(top = 8.dp)) }
-            items(app.library.builtInScores, key = { it.id }) { e -> SongCard(e, lang, onClick = { onOpen(e) }) }
+            items(app.library.builtInScores, key = { it.id }) { e -> SongCard(e, lang, onClick = { onOpen(e) }, heart = heart(e), onLists = { addTo = e }) }
             item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
         }
     }
@@ -221,12 +291,71 @@ private fun SongList(
         AlertDialog(
             onDismissRequest = { toDelete = null },
             title = { Text(stringResource(R.string.delete_confirm, e.title(lang))) },
-            confirmButton = { TextButton(onClick = { app.library.delete(e); toDelete = null; onDeleted() }) { Text(stringResource(R.string.yes)) } },
+            confirmButton = { TextButton(onClick = { app.library.delete(e); lists.forget(e.id); changed(); toDelete = null; onDeleted() }) { Text(stringResource(R.string.yes)) } },
             dismissButton = { TextButton(onClick = { toDelete = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+    // ajouter un morceau à ses listes
+    addTo?.let { e ->
+        AlertDialog(
+            onDismissRequest = { addTo = null },
+            containerColor = Po.Solid,
+            title = { Text(stringResource(R.string.lists_add_title, e.title(lang)), color = Po.Text) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    key(listsVer) {
+                        if (names.isEmpty()) Text(stringResource(R.string.lists_none_yet), color = Po.Muted, fontSize = 16.sp)
+                        for (n in names) {
+                            val inIt = lists.contains(n, e.id)
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { lists.toggle(n, e.id); changed() }
+                                .padding(vertical = 8.dp, horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(inIt, { lists.toggle(n, e.id); changed() }, colors = CheckboxDefaults.colors(checkedColor = Po.Gold, checkmarkColor = Po.Night))
+                                Text(n, color = Po.Text, fontSize = 18.sp)
+                            }
+                        }
+                    }
+                    TextButton(onClick = { naming = "" }) { Text("+ " + stringResource(R.string.lists_new), color = Po.Gold, fontSize = 17.sp) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { addTo = null }) { Text(stringResource(R.string.ok), color = Po.Gold) } },
+        )
+    }
+    // nommer une liste (nouvelle ou renommée)
+    naming?.let { old ->
+        var text by remember(old) { mutableStateOf(old) }
+        AlertDialog(
+            onDismissRequest = { naming = null },
+            containerColor = Po.Solid,
+            title = { Text(stringResource(if (old == "") R.string.lists_new else R.string.lists_rename), color = Po.Text) },
+            text = {
+                OutlinedTextField(text, { text = it }, singleLine = true, placeholder = { Text(stringResource(R.string.lists_name_hint)) },
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Po.Text, unfocusedTextColor = Po.Text,
+                        focusedBorderColor = Po.Gold, cursorColor = Po.Gold))
+            },
+            confirmButton = {
+                TextButton(enabled = text.isNotBlank(), onClick = {
+                    if (old == "") {
+                        val n = lists.create(text)
+                        addTo?.let { lists.toggle(n, it.id) }
+                        if (addTo == null) filter = n
+                    } else filter = lists.rename(old, text)
+                    changed(); naming = null
+                }) { Text(stringResource(R.string.ok), color = Po.Gold) }
+            },
+            dismissButton = { TextButton(onClick = { naming = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    if (deletingList) AlertDialog(
+        onDismissRequest = { deletingList = false },
+        containerColor = Po.Solid,
+        title = { Text(stringResource(R.string.lists_delete_confirm, filter), color = Po.Text) },
+        text = { Text(stringResource(R.string.lists_delete_sub), color = Po.Muted) },
+        confirmButton = { TextButton(onClick = { lists.delete(filter); filter = ""; changed(); deletingList = false }) { Text(stringResource(R.string.yes)) } },
+        dismissButton = { TextButton(onClick = { deletingList = false }) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
+private const val FAV = "\u0000favoris"
 
 /** L'entrée du catalogue gratuit, en haut de la liste. */
 @Composable
@@ -250,7 +379,10 @@ private fun CatalogBanner(onClick: () -> Unit) {
 }
 
 @Composable
-private fun SongCard(e: SongLibrary.Entry, lang: String, onClick: () -> Unit, onDelete: (() -> Unit)? = null, onShare: (() -> Unit)? = null) {
+private fun SongCard(
+    e: SongLibrary.Entry, lang: String, onClick: () -> Unit, onDelete: (() -> Unit)? = null, onShare: (() -> Unit)? = null,
+    heart: Pair<Boolean, () -> Unit>? = null, onLists: (() -> Unit)? = null, onUp: (() -> Unit)? = null, onDown: (() -> Unit)? = null,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -278,6 +410,21 @@ private fun SongCard(e: SongLibrary.Entry, lang: String, onClick: () -> Unit, on
         Column(Modifier.weight(1f)) {
             Text(e.title(lang), color = Po.Text, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(e.style(lang), color = Po.Muted, fontSize = 16.sp)
+        }
+        if (onUp != null || onDown != null) Column {
+            IconButton(onClick = { onUp?.invoke() }, enabled = onUp != null, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Rounded.KeyboardArrowUp, null, tint = if (onUp != null) Po.Text else Po.Stroke) }
+            IconButton(onClick = { onDown?.invoke() }, enabled = onDown != null, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Rounded.KeyboardArrowDown, null, tint = if (onDown != null) Po.Text else Po.Stroke) }
+        }
+        if (heart != null) {
+            IconButton(onClick = heart.second) {
+                Icon(if (heart.first) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(R.string.lists_favorite),
+                    tint = if (heart.first) Color(0xFFFF7A9C) else Po.Muted)
+            }
+        }
+        if (onLists != null) {
+            IconButton(onClick = onLists) { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.lists_add), tint = Po.Muted) }
         }
         if (onShare != null) {
             IconButton(onClick = onShare) { Icon(Icons.Rounded.Share, stringResource(R.string.share), tint = Po.Muted) }
