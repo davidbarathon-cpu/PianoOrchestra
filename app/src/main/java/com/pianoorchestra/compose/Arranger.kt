@@ -184,7 +184,16 @@ object Arranger {
         }
         // les musiciens jouent ce qui est écrit
         val ev = HashMap<Int, ArrayList<MidiWriter.Event>>()
-        for (x in Feel.apply(written, plan.style, plan.seed)) {
+        val played = Feel.apply(written, plan.style, plan.seed)
+        // une note ne déborde jamais sur la même note jouée juste après par le même musicien
+        for (same in played.groupBy { it.ch * 128 + it.n }.values) {
+            val ordered = same.sortedBy { it.t }
+            for (i in 0 until ordered.size - 1) {
+                val a = ordered[i]; val b = ordered[i + 1]
+                if (a.t + a.len > b.t - 0.004) a.len = (b.t - a.t - 0.004).coerceAtLeast(0.02)
+            }
+        }
+        for (x in played) {
             val l = ev.getOrPut(x.ch) { ArrayList() }
             l.add(MidiWriter.Event(x.t, 0x90, x.n, x.v.coerceIn(1, 127)))
             l.add(MidiWriter.Event(x.t + x.len.coerceAtLeast(0.03), 0x80, x.n, 0))

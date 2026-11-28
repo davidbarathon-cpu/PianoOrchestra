@@ -125,7 +125,10 @@ object Feel {
         val padStarts = pad.map { it.t }.distinct().sorted()
         for (x in pad) {
             val next = padStarts.firstOrNull { it > x.t + 0.05 } ?: continue
-            if (next - (x.t + x.len) < 0.6) x.len = next - x.t + 0.06
+            if (next - (x.t + x.len) >= 0.6) continue
+            // une note reprise par l'accord suivant s'arrête juste avant (sinon sa fin couperait la nouvelle)
+            val repeated = pad.any { it.n == x.n && kotlin.math.abs(it.t - next) < 0.03 }
+            x.len = if (repeated) (next - x.t - 0.01).coerceAtLeast(0.05) else next - x.t + 0.06
         }
 
         // la mélodie en phrases : on monte vers le sommet, on se pose à la fin, on respire entre deux phrases

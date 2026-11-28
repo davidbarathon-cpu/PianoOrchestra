@@ -42,5 +42,8 @@ class FeelTest {
         assertEquals(listOf(56, 52, 47), u)                              // retour : de l'aigu au grave, sans la corde grave
         val p = out.filter { it.ch == Feel.PAD }.sortedBy { it.t }
         assertTrue("legato", p[0].t + p[0].len > p[1].t)
+        // la même note dans deux accords de suite : la première se termine avant que la seconde commence
+        val same = Feel.apply(mutableListOf(n(Feel.PAD, 0.0, 67, len = 1.8), n(Feel.PAD, 2.0, 67, len = 1.8)), "pop", 2).sortedBy { it.t }
+        assertTrue(same[0].t + same[0].len < same[1].t)
     }
 }
