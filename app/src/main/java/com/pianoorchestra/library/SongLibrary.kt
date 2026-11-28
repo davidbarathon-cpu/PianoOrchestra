@@ -131,7 +131,7 @@ class SongLibrary(private val context: Context) {
         val f = e.file ?: return null
         val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", f)
         return android.content.Intent(android.content.Intent.ACTION_SEND)
-            .setType("audio/midi")
+            .setType(when (f.extension.lowercase()) { "pdf" -> "application/pdf"; "mid", "midi" -> "audio/midi"; else -> "application/octet-stream" })
             .putExtra(android.content.Intent.EXTRA_STREAM, uri)
             .putExtra(android.content.Intent.EXTRA_SUBJECT, f.nameWithoutExtension)
             .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)

@@ -1,5 +1,11 @@
 package com.pianoorchestra.ui
 
+import android.widget.Toast
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material.icons.rounded.Print
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -112,6 +118,8 @@ fun RehearsalView(app: App, lang: String, entry: SongLibrary.Entry, onBack: () -
     val current = carnet.sectionAt(curBar)
     val currentIndex = current?.let { carnet.sections.indexOf(it) } ?: -1
     val next = carnet.sections.getOrNull(currentIndex + 1)
+    val sheetScope = rememberCoroutineScope()
+    val sheetContext = androidx.compose.ui.platform.LocalContext.current
     val listState = rememberLazyListState()
     LaunchedEffect(currentIndex) {
         if (currentIndex >= 0) listState.animateScrollToItem((currentIndex - 1).coerceAtLeast(0))
@@ -120,6 +128,19 @@ fun RehearsalView(app: App, lang: String, entry: SongLibrary.Entry, onBack: () -
 
     Column(Modifier.fillMaxSize()) {
         TopBar(carnet.title.ifBlank { entry.title(lang) }, { track?.pause(); onBack() }) {
+            // la feuille de secours : son carnet sur papier
+            GlassPill(stringResource(R.string.sheet), Icons.Rounded.Print) {
+                sheetScope.launch {
+                    val e = withContext(Dispatchers.IO) {
+                        runCatching { app.makeSheet(carnet.title.ifBlank { entry.title(lang) }, com.pianoorchestra.library.Sheet.fromCarnet(carnet, lang), lang) }.getOrNull()
+                    }
+                    if (e != null) {
+                        Toast.makeText(sheetContext, sheetContext.getString(R.string.sheet_done, e.title(lang)), Toast.LENGTH_LONG).show()
+                        app.library.shareIntent(e)?.let { sheetContext.startActivity(android.content.Intent.createChooser(it, null)) }
+                    }
+                }
+            }
+            Spacer(Modifier.width(8.dp))
             if (scoreEntry != null) {
                 GlassPill(stringResource(R.string.carnet_score), Icons.Rounded.LibraryMusic) { track?.pause(); onOpenScore(scoreEntry) }
                 Spacer(Modifier.width(8.dp))

@@ -326,4 +326,24 @@
     <string name="composer_batch_title">Четыре идеи: послушай и выбери любимую</string>
     <string name="composer_batch_keep">Выбрать</string>
     <string name="chip_keep_melody">Оставить мелодию, сменить аккомпанемент</string>
+    <!-- разучить пьесу, запасной лист -->
+    <string name="learn_title">Разучить эту пьесу</string>
+    <string name="learn_sub">План занятий шаг за шагом: каждый шаг настраивает всё одним касанием.</string>
+    <string name="learn_1">Послушать пьесу целиком</string>
+    <string name="learn_1_sub">Оркестр играет всё, ты слушаешь.</string>
+    <string name="learn_2">Правая рука, медленно</string>
+    <string name="learn_2b">Твоя партия, медленно</string>
+    <string name="learn_2_sub">70 %, оркестр ждёт каждую ноту; планшет играет другую руку.</string>
+    <string name="learn_3">Левая рука, медленно</string>
+    <string name="learn_3_sub">70 %, оркестр ждёт тебя; планшет играет правую руку.</string>
+    <string name="learn_4">Трудные места</string>
+    <string name="learn_4_sub">Самые насыщенные такты по кругу, всё быстрее (+5 % за круг).</string>
+    <string name="learn_bars">Такты %1$d–%2$d</string>
+    <string name="learn_5">Обе руки, по частям</string>
+    <string name="learn_5_sub">Первая часть по кругу на 80 %, с ускорением; потом выбери следующие.</string>
+    <string name="learn_6">Вся пьеса в настоящем темпе</string>
+    <string name="learn_6_sub">Обе руки, оркестр следует за твоим темпом.</string>
+    <string name="sheet">Лист PDF</string>
+    <string name="sheet_done">Лист готов: «%1$s», он среди твоих пьес.</string>
+    <string name="sheet_file">лист</string>
 </resources>

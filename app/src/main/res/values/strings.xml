@@ -333,4 +333,24 @@
     <string name="composer_batch_title">Quatre idées : écoute, puis garde ta préférée</string>
     <string name="composer_batch_keep">Garder</string>
     <string name="chip_keep_melody">Garder la mélodie, changer l’accompagnement</string>
+    <!-- apprendre le morceau, feuille de secours -->
+    <string name="learn_title">Apprendre ce morceau</string>
+    <string name="learn_sub">Un plan de travail pas à pas : chaque étape règle tout en un geste.</string>
+    <string name="learn_1">Écouter le morceau en entier</string>
+    <string name="learn_1_sub">L’orchestre joue tout, toi tu écoutes.</string>
+    <string name="learn_2">Main droite, lentement</string>
+    <string name="learn_2b">Ta partie, lentement</string>
+    <string name="learn_2_sub">À 70 %, l’orchestre t’attend à chaque note ; la tablette joue l’autre main.</string>
+    <string name="learn_3">Main gauche, lentement</string>
+    <string name="learn_3_sub">À 70 %, l’orchestre t’attend ; la tablette joue la main droite.</string>
+    <string name="learn_4">Les passages difficiles</string>
+    <string name="learn_4_sub">Les mesures les plus chargées, en boucle, de plus en plus vite (+5 % par tour).</string>
+    <string name="learn_bars">Mesures %1$d à %2$d</string>
+    <string name="learn_5">Les deux mains, partie par partie</string>
+    <string name="learn_5_sub">La première partie en boucle à 80 %, qui accélère ; choisis ensuite les suivantes.</string>
+    <string name="learn_6">Tout le morceau, à vrai tempo</string>
+    <string name="learn_6_sub">Les deux mains, l’orchestre suit ton tempo.</string>
+    <string name="sheet">Feuille PDF</string>
+    <string name="sheet_done">Feuille prête : « %1$s », rangée dans tes morceaux.</string>
+    <string name="sheet_file">feuille</string>
 </resources>

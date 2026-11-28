@@ -281,6 +281,18 @@ class App : Application() {
         return com.pianoorchestra.compose.Composer.modify(plan, request)?.let { Composed(it, null) }
     }
 
+    /**
+     * La feuille de secours d'un morceau (PDF « accords + indications ») : rangée avec ses morceaux (elle la retrouve
+     * dans la liste), puis proposée au partage — imprimante, e-mail, Drive… Hors du fil principal.
+     */
+    fun makeSheet(title: String, data: Pair<String, List<com.pianoorchestra.library.Sheet.Block>>, lang: String): SongLibrary.Entry? {
+        val clean = title.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifBlank { "Morceau" }
+        val f = java.io.File(library.songsDir, "$clean - " + getString(R.string.sheet_file) + ".pdf")
+        com.pianoorchestra.library.Sheet.write(f, title, data.first, data.second, lang, "Piano Orchestra · $clean")
+        libraryVersion.value++
+        return library.entryFor(f)
+    }
+
     /** Garder un morceau composé dans « Mes morceaux » : le MIDI et sa grille. Renvoie l'identifiant à ouvrir. */
     fun saveComposition(plan: com.pianoorchestra.compose.Plan, midi: ByteArray, planJson: String): String {
         val name = library.saveNamed(midi, plan.title, "mid")

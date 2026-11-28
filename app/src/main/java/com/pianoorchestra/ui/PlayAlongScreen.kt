@@ -92,6 +92,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.rounded.Print
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Check
 import com.pianoorchestra.App
 import com.pianoorchestra.band.ChordName
 import com.pianoorchestra.R
@@ -439,6 +444,7 @@ private fun SongCard(
 @Composable
 private fun PlayerView(app: App, lang: String, song: Song, onBack: () -> Unit, onPdf: (() -> Unit)? = null) {
     val state by app.player.state.collectAsState()
+    val sheetScope = rememberCoroutineScope()
     val guide by app.player.guide.collectAsState()
     val keys by app.live.keys.collectAsState()
     val names = stringArrayResource(R.array.note_names)
@@ -459,6 +465,34 @@ private fun PlayerView(app: App, lang: String, song: Song, onBack: () -> Unit, o
     var tempoDrag by remember { mutableStateOf<Float?>(null) }
     var loopA by remember(song) { mutableStateOf(-1.0) }
     var falling by rememberSaveable { mutableStateOf(app.demoFalling) }
+    // apprendre le morceau (repris de Riffmaker) : un plan de travail, chaque étape règle le lecteur en un geste
+    var learnOpen by rememberSaveable { mutableStateOf(false) }
+    val learnDone = remember(song) { mutableStateListOf<Int>() }
+    val passages = remember(song, userPart) { hardPassages(song, if (userPart >= 0) userPart else defaultUserPart(song)) }
+    fun learn(step: Int, passage: Passage? = null) {
+        val part = if (userPart >= 0) userPart else defaultUserPart(song)
+        val h = when (step) { 2 -> 1; 3 -> 2; else -> 0 }
+        val p = if (step == 1) -1 else part
+        userPart = p; hand = if (twoHandsOf(song, p)) h else 0
+        app.player.setHands(p, hand)
+        val tempo = when (step) { 1, 6 -> 1.0; 2, 3 -> 0.7; 4 -> 0.6; else -> 0.8 }
+        app.player.setTempo(tempo)
+        waitMode = step in 2..5
+        app.player.setWaitMode(waitMode)
+        app.player.setFollow(step == 6)
+        progressive = step == 4 || step == 5
+        app.player.progressive = progressive
+        loopA = -1.0
+        when {
+            passage != null -> app.player.setLoop(passage.start, passage.end)
+            step == 5 && song.sections.isNotEmpty() -> app.player.setLoop(song.sections[0].start, song.sections[0].end)
+            else -> app.player.setLoop(-1.0, -1.0)
+        }
+        app.player.seek(passage?.start ?: if (step == 5 && song.sections.isNotEmpty()) song.sections[0].start else 0.0)
+        app.band.stop()
+        app.player.play()
+        if (step !in learnDone) learnDone.add(step)
+    }
 
     // une prise vient d'être enregistrée : on l'annonce
     val saved by app.lastSaved.collectAsState()
@@ -475,6 +509,21 @@ private fun PlayerView(app: App, lang: String, song: Song, onBack: () -> Unit, o
 
     Column(Modifier.fillMaxSize()) {
         TopBar(song.name, onBack) {
+            // la feuille de secours (accords par mesure), pour les morceaux qui ont une grille
+            if (song.chords.isNotEmpty()) {
+                GlassPill(stringResource(R.string.sheet), Icons.Rounded.Print) {
+                    sheetScope.launch {
+                        val e = withContext(Dispatchers.IO) {
+                            runCatching { com.pianoorchestra.library.Sheet.fromSong(song, lang)?.let { app.makeSheet(song.name, it, lang) } }.getOrNull()
+                        }
+                        if (e != null) {
+                            Toast.makeText(context, context.getString(R.string.sheet_done, e.title(lang)), Toast.LENGTH_LONG).show()
+                            app.library.shareIntent(e)?.let { context.startActivity(android.content.Intent.createChooser(it, null)) }
+                        }
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+            }
             if (onPdf != null) {
                 GlassPill(stringResource(R.string.see_pdf), Icons.Rounded.Description, onClick = onPdf)
                 Spacer(Modifier.width(8.dp))
@@ -536,6 +585,49 @@ private fun PlayerView(app: App, lang: String, song: Song, onBack: () -> Unit, o
                                 onValueChangeFinished = { seeking?.let { app.player.seek(it * song.duration) }; seeking = null },
                                 colors = SliderDefaults.colors(thumbColor = Po.Gold, activeTrackColor = Po.Gold, inactiveTrackColor = Po.Stroke)
                             )
+                        }
+                    }
+                    // apprendre le morceau
+                    Panel(Modifier.fillMaxWidth()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth().clickable { learnOpen = !learnOpen }, verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.School, null, tint = Po.Gold)
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    SectionTitle(stringResource(R.string.learn_title))
+                                    Text(stringResource(R.string.learn_sub), color = Po.Muted, fontSize = 14.sp)
+                                }
+                                Icon(if (learnOpen) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = Po.Muted)
+                            }
+                            if (learnOpen) {
+                                val piano = twoHandsOf(song, if (userPart >= 0) userPart else defaultUserPart(song))
+                                val steps = buildList {
+                                    add(1 to (R.string.learn_1 to R.string.learn_1_sub))
+                                    if (piano) { add(2 to (R.string.learn_2 to R.string.learn_2_sub)); add(3 to (R.string.learn_3 to R.string.learn_3_sub)) }
+                                    else add(2 to (R.string.learn_2b to R.string.learn_2_sub))
+                                    if (passages.isNotEmpty()) add(4 to (R.string.learn_4 to R.string.learn_4_sub))
+                                    if (song.sections.isNotEmpty()) add(5 to (R.string.learn_5 to R.string.learn_5_sub))
+                                    add(6 to (R.string.learn_6 to R.string.learn_6_sub))
+                                }
+                                steps.forEachIndexed { i, (step, txt) ->
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                                        Box(Modifier.size(34.dp).clip(CircleShape).background(if (step in learnDone) Po.Teal else Po.CardHigh),
+                                            contentAlignment = Alignment.Center) {
+                                            if (step in learnDone) Icon(Icons.Rounded.Check, null, tint = Po.Night, modifier = Modifier.size(20.dp))
+                                            else Text("${i + 1}", color = Po.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(stringResource(txt.first), color = Po.Text, fontSize = 17.sp)
+                                            Text(stringResource(txt.second), color = Po.Muted, fontSize = 13.sp)
+                                            if (step == 4) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                                                for (pa in passages) Chip(stringResource(R.string.learn_bars, pa.firstBar, pa.lastBar), selected = false) { learn(4, pa) }
+                                            }
+                                        }
+                                        if (step != 4) Chip("▶", selected = false) { learn(step) }
+                                    }
+                                }
+                            }
                         }
                     }
                     // parties du morceau (repères)
@@ -749,4 +841,38 @@ fun partLabel(p: Part): String {
         else -> R.string.fam_other
     }
     return if (role != null) "${stringResource(role)} · ${stringResource(fam)}" else stringResource(fam)
+}
+
+/** Le piano de « ma partie » : on peut alors travailler une main à la fois. */
+private fun twoHandsOf(song: Song, part: Int): Boolean =
+    part >= 0 && song.parts.getOrNull(part)?.let { it.program < 8 && !it.isDrums } == true
+
+/** Un passage à travailler : de la mesure [firstBar] à [lastBar] (comptées depuis 1). */
+private class Passage(val start: Double, val end: Double, val firstBar: Int, val lastBar: Int)
+
+/** Les passages les plus chargés de sa partie (deux mesures où il y a le plus de notes), au plus trois. */
+private fun hardPassages(song: Song, part: Int): List<Passage> {
+    if (part < 0) return emptyList()
+    val starts = ArrayList<Double>()
+    var t = 0.0
+    while (t < song.duration - 0.05 && starts.size < 600) { starts.add(t); t += song.beatSecondsAt(t) * song.beatsPerBar }
+    if (starts.size < 6) return emptyList()
+    val count = IntArray(starts.size)
+    for (e in song.events) if (e.part == part && (e.status and 0xF0) == 0x90 && e.d2 > 0) {
+        var lo = 0; var hi = starts.size - 1
+        while (lo < hi) { val mid = (lo + hi + 1) / 2; if (starts[mid] <= e.time + 1e-6) lo = mid else hi = mid - 1 }
+        count[lo]++
+    }
+    val avg = count.average()
+    val windows = (0 until starts.size - 1).map { it to count[it] + count[it + 1] }.sortedByDescending { it.second }
+    val out = ArrayList<Int>()
+    for ((b, n) in windows) {
+        if (n < avg * 2.4 || out.size >= 3) break
+        if (out.none { kotlin.math.abs(it - b) < 3 }) out.add(b)
+    }
+    return out.sorted().map { b ->
+        // une mesure d'élan avant, pour y entrer
+        val from = (b - 1).coerceAtLeast(0)
+        Passage(starts[from], starts.getOrNull(b + 2) ?: song.duration, from + 1, b + 2)
+    }
 }
