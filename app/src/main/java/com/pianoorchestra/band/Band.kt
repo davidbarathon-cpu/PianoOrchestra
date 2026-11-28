@@ -62,6 +62,12 @@ class Band : Sequencer {
     private var stepStart = 0.0
     private class Off(val time: Double, val channel: Int, val note: Int)
     private val offs = ArrayList<Off>()
+    // des musiciens, pas des machines : les attaques un peu décalées attendent ici leur moment
+    private class On(val time: Double, val channel: Int, val note: Int, val vel: Int, val len: Double)
+    private val ons = ArrayList<On>()
+    private val rnd = kotlin.random.Random(System.nanoTime())
+    private val drift = DoubleArray(16)
+    private val lastVoicing = HashMap<Int, List<Int>>()
     private val padNotes = ArrayList<Int>()
     private var arpIndex = 0
     private var lastPublishStep = -1
@@ -210,6 +216,14 @@ class Band : Sequencer {
             step++
             stepStart += stepDur
         }
+        // attaques un peu décalées (le « feel »)
+        if (ons.isNotEmpty()) {
+            val it = ons.iterator()
+            while (it.hasNext()) {
+                val o = it.next()
+                if (o.time < tEnd) { eventTime = o.time; out(synth, 0x90 or o.channel, o.note, o.vel); offs.add(Off(o.time + o.len, o.channel, o.note)); it.remove() }
+            }
+        }
         // fins de notes
         if (offs.isNotEmpty()) {
             val it = offs.iterator()
@@ -258,15 +272,21 @@ class Band : Sequencer {
             } else {
                 for ((inst, pat) in style.drums[variation]) {
                     if (s >= pat.length) continue
-                    val vel = when (pat[s]) { 'X' -> 120; 'x' -> 92; 'o' -> 55; else -> 0 }
-                    if (vel > 0) hit(synth, 9, inst, vel, 0.3)
+                    var vel = when (pat[s]) { 'X' -> 120; 'x' -> 92; 'o' -> 55; else -> 0 }
+                    if (vel == 0) continue
+                    // temps forts appuyés, charleston qui respire, caisse claire un peu derrière dans les styles posés
+                    val onBeat = s % 4 == 0
+                    if (inst == Style.HAT || inst == Style.RIDE || inst == Style.PEDAL_HAT) vel += if (onBeat) 4 else -6
+                    if (inst == Style.KICK && s == 0) vel += 6
+                    val behind = if ((inst == Style.SNARE || inst == Style.RIM) && style.id in setOf("ballade", "bossa", "jazz", "valse")) 0.008 else 0.0
+                    note(synth, 9, inst, vel, time + behind, 0.3)
                 }
             }
         }
         // basse
         if (PartKind.BASS in parts) {
             for ((st, deg, len) in style.bass[variation]) if (st == s) {
-                note(synth, BASS_CH, bassNote(c, deg, bar), 100, time, stepDur * len * 0.92)
+                note(synth, BASS_CH, bassNote(c, deg, bar), if (st == 0) 106 else 98, time, stepDur * len * 0.92)
             }
         }
         // accompagnement
@@ -274,16 +294,26 @@ class Band : Sequencer {
             for ((st, len) in style.comp[variation]) if (st == s) {
                 val dur = stepDur * len * 0.9
                 when (style.compMode) {
-                    Style.CompMode.CHORD -> for (v in voicing(c, 55)) note(synth, COMP_CH, v, 78, time, dur)
+                    Style.CompMode.CHORD -> {
+                        // accords enchaînés au plus près, égrenés à peine, la note du dessus chantée
+                        val vs = led(COMP_CH, c, 55)
+                        val guitar = style.compProgram in 24..31
+                        val up = guitar && s % 4 != 0
+                        val order = if (up) vs.reversed().dropLast(1) else vs
+                        order.forEachIndexed { i, v ->
+                            val accent = if (v == vs.last()) 6 else if (v != vs.first()) -5 else 0
+                            note(synth, COMP_CH, v, 78 + accent - (if (up) 12 else 0), time + i * (if (guitar) 0.008 else 0.004), dur)
+                        }
+                    }
                     Style.CompMode.ARPEGGIO -> {
-                        val v = voicing(c, 55)
+                        val v = led(COMP_CH, c, 55)
                         val line = v + v.map { it + 12 }
                         val k = (s / 2) % (line.size)
                         note(synth, COMP_CH, line[if (k < line.size) k else 0], 72, time, stepDur * 4)
                     }
                     Style.CompMode.POWER -> {
                         val r = 40 + Math.floorMod(c.root - 4, 12)
-                        for (v in intArrayOf(r, r + 7, r + 12)) note(synth, COMP_CH, v, 82, time, dur)
+                        intArrayOf(r, r + 7, r + 12).forEachIndexed { i, v -> note(synth, COMP_CH, v, 82, time + i * 0.004, dur) }
                     }
                 }
             }
@@ -314,7 +344,7 @@ class Band : Sequencer {
     private fun playPad(synth: Synth) {
         releasePad(synth)
         val c = chord ?: return
-        for (v in voicing(c, 60)) {
+        for (v in led(PAD_CH, c, 60)) {
             out(synth, 0x90 or PAD_CH, v, 62)
             padNotes.add(v)
         }
@@ -330,9 +360,29 @@ class Band : Sequencer {
         offs.add(Off(clock + len, ch, n))
     }
 
+    /**
+     * Une note jouée comme par un musicien : une force jamais tout à fait la même, et une petite dérive lente
+     * du placement (quelques millisecondes), propre à chaque musicien. Les attaques en retard attendent dans [ons].
+     */
     private fun note(synth: Synth, ch: Int, n: Int, vel: Int, time: Double, len: Double) {
-        out(synth, 0x90 or ch, n, vel)
-        offs.add(Off(time + len, ch, n))
+        drift[ch] = (drift[ch] * 0.9 + (rnd.nextDouble() * 2 - 1) * 0.0015).coerceIn(-0.006, 0.008)
+        val v = (vel + rnd.nextInt(-5, 6)).coerceIn(1, 127)
+        val at = time + drift[ch].coerceAtLeast(0.0) + (if (ch == PAD_CH) 0.006 else 0.0)
+        if (at <= clock) {
+            out(synth, 0x90 or ch, n, v)
+            offs.add(Off(at + len, ch, n))
+        } else ons.add(On(at, ch, n, v, len))
+    }
+
+    /** L'accord le plus proche du précédent (les voix bougent peu), comme un pianiste. */
+    private fun led(ch: Int, c: Chord, low: Int): List<Int> {
+        val prev = lastVoicing[ch]
+        val cands = (-7..7).map { off -> c.intervals.map { iv -> low + off + Math.floorMod(c.root + iv - (low + off), 12) }.distinct().sorted() }
+        val best = if (prev == null) cands[7] else cands.minByOrNull { cand ->
+            cand.sumOf { n -> prev.minOf { kotlin.math.abs(it - n) } } + kotlin.math.abs(cand.first() - low) / 2
+        }!!
+        lastVoicing[ch] = best
+        return best
     }
 
     private fun setupPrograms(synth: Synth) {
@@ -372,6 +422,8 @@ class Band : Sequencer {
     private fun stopNow(synth: Synth) {
         running = false
         releasePad(synth)
+        ons.clear()
+        lastVoicing.clear()
         for (o in offs) out(synth, 0x80 or o.channel, o.note, 0)
         offs.clear()
         for (ch in intArrayOf(BASS_CH, COMP_CH, PAD_CH)) out(synth, 0xB0 or ch, 123, 0)

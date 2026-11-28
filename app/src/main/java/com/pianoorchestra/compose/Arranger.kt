@@ -24,13 +24,29 @@ object Arranger {
         val beats = style.beats
         val beat = 60.0 / plan.tempo
         val stepDur = beat / 4
-        val ev = HashMap<Int, ArrayList<MidiWriter.Event>>()
+        // les notes écrites ; les musiciens les « jouent » ensuite (Feel)
+        val written = ArrayList<Feel.N>()
+        var curEnergy = 2
+        var curPart = 0
+        var curBar = 0.0
         fun on(ch: Int, t: Double, n: Int, v: Int, len: Double) {
             if (n !in 0..127) return
-            val l = ev.getOrPut(ch) { ArrayList() }
-            l.add(MidiWriter.Event(t, 0x90, n, v.coerceIn(1, 127)))
-            l.add(MidiWriter.Event(t + len.coerceAtLeast(0.03), 0x80, n, 0))
+            written.add(Feel.N(ch, t, n, v.coerceIn(1, 127), len.coerceAtLeast(0.03), curEnergy, ((t - curBar) / beat).coerceAtLeast(0.0), curPart))
         }
+        // les accords enchaînés au plus près (voix qui bougent peu), avec des couleurs selon le style
+        val lastVoicing = HashMap<Int, List<Int>>()
+        fun led(ch: Int, c: Chord, low: Int, color: Boolean): List<Int> {
+            val base = colored(c, plan, color)
+            val prev = lastVoicing[ch]
+            val cands = (-7..7).map { off -> base.map { iv -> low + off + Math.floorMod(c.root + iv - (low + off), 12) }.distinct().sorted() }
+            val best = if (prev == null) cands[7] else cands.minByOrNull { cand ->
+                cand.sumOf { n -> prev.minOf { kotlin.math.abs(it - n) } } + kotlin.math.abs(cand.first() - low) / 2
+            }!!
+            lastVoicing[ch] = best
+            return best
+        }
+        // la façon de jouer de chaque musicien, tirée au sort pour chaque type de partie (repris de Riffmaker)
+        fun jeu(part: Plan.Part, who: Int) = Random(plan.seed * 131 + part.type.hashCode() * 7 + who).nextInt(3)
         val pianoIsComp = style.compProgram in 0..7
         val markers = ArrayList<Pair<Double, String>>()
         var bar0 = 0
@@ -40,11 +56,17 @@ object Arranger {
 
         plan.parts.forEachIndexed { pi, part ->
             val t0 = bar0 * beats * beat
+            curEnergy = part.energy
+            curPart = pi
             markers.add(t0 to part.name)
+            val bassJeu = jeu(part, 1)
+            val compJeu = jeu(part, 2)
+            val drumJeu = jeu(part, 3)
             val next = plan.parts.getOrNull(pi + 1)
             val variation = if (part.energy >= 3) 1 else 0
             for (b in 0 until part.bars) {
                 val barStart = t0 + b * beats * beat
+                curBar = barStart
                 val names = (part.chords.getOrNull(b) ?: "").split(' ').filter { it.isNotBlank() }
                 val chords = names.mapNotNull { ChordName.parse(it) }.ifEmpty { listOf(Chord(plan.key, if (plan.minor) intArrayOf(0, 3, 7) else intArrayOf(0, 4, 7), "") to null) }
                 fun chordAtStep(s: Int) = chords[(s * chords.size) / style.steps]
@@ -63,7 +85,8 @@ object Arranger {
                             if (s == 0) on(DRUMS, t, Style.KICK, 70, 0.2)
                             if (s % 4 == 0) on(DRUMS, t, if (plan.style == "jazz") Style.RIDE else Style.HAT, 45, 0.2)
                         } else {
-                            for ((inst, pat) in style.drums[variation]) {
+                            val dv = if (drumJeu == 2 && part.energy == 2) 1 - variation else variation
+                            for ((inst, pat) in style.drums[dv]) {
                                 if (s >= pat.length) continue
                                 val vel = when (pat[s]) { 'X' -> 118; 'x' -> 90; 'o' -> 55; else -> 0 }
                                 if (vel > 0) on(DRUMS, t, inst, vel - (3 - part.energy) * 8, 0.2)
@@ -75,7 +98,15 @@ object Arranger {
                     if (part.bass) {
                         if (part.energy == 1) {
                             if (s == 0 || (chords.size > 1 && s == style.steps / 2)) on(BASS, t, bassNote(c, slashBass, 'R', b), 85, beat * beats / chords.size * 0.95)
-                        } else for ((st, deg, len) in style.bass[variation]) if (st == s) {
+                        } else if (bassJeu == 2 && beats == 4) {
+                            // la basse se cale sur la grosse caisse
+                            val kick = style.drums[variation][Style.KICK] ?: ""
+                            if (s < kick.length && kick[s] != '.') {
+                                var len = 1
+                                while (s + len < style.steps && (s + len >= kick.length || kick[s + len] == '.') && len < 8) len++
+                                on(BASS, t, bassNote(c, slashBass, if (s == 0) 'R' else if (s >= 8) '5' else 'R', b), 92 + part.energy * 4, stepDur * len * 0.9)
+                            }
+                        } else for ((st, deg, len) in style.bass[if (bassJeu == 1) 1 - variation else variation]) if (st == s) {
                             on(BASS, t, bassNote(c, slashBass, deg, b), 92 + part.energy * 4, stepDur * len * 0.92)
                         }
                     }
@@ -84,14 +115,23 @@ object Arranger {
                         val ch = if (pianoIsComp) PIANO else GTR
                         if (part.energy == 1 && style.compMode != Style.CompMode.ARPEGGIO) {
                             if (s == 0 || (chords.size > 1 && s == style.steps / 2))
-                                for (v in voicing(c, 55)) on(ch, t, v, 64, beat * beats / chords.size * 0.98)
-                        } else for ((st, len) in style.comp[variation]) if (st == s) {
+                                for (v in led(ch, c, 55, true)) on(ch, t, v, 64, beat * beats / chords.size * 0.98)
+                        } else if (compJeu == 2 && style.compMode == Style.CompMode.CHORD && part.energy == 2 && pianoIsComp) {
+                            // façon « arpège » : la main gauche pose la basse, la droite égrène l'accord
+                            if (s % 2 == 0) {
+                                val v = led(ch, c, 55, true)
+                                val line = listOf(v.first() - 12) + v + v.drop(1).reversed()
+                                on(ch, t, line[(s / 2) % line.size], 64 + part.energy * 4, stepDur * 3)
+                            }
+                        } else for ((st, len) in style.comp[if (compJeu == 1) 1 - variation else variation]) if (st == s) {
                             val dur = stepDur * len * 0.9
                             when (style.compMode) {
-                                Style.CompMode.CHORD -> for (v in voicing(c, 55)) on(ch, t, v, 70 + part.energy * 5, dur)
+                                Style.CompMode.CHORD -> for (v in led(ch, c, 55, true)) on(ch, t, v, 70 + part.energy * 5, dur)
                                 Style.CompMode.ARPEGGIO -> {
-                                    val v = voicing(c, if (part.energy == 1) 52 else 55)
-                                    val line = v + v.map { it + 12 }
+                                    val v = led(ch, c, if (part.energy == 1) 52 else 55, true)
+                                    // aller-retour (jeu 1) ou montée sur deux octaves
+                                    val line = if (compJeu == 1) listOf(v.first() - 12) + v + v.map { it + 12 }.take(1) + v.drop(1).reversed()
+                                        else v + v.map { it + 12 }
                                     on(ch, t, line[(s / 2) % line.size], 62 + part.energy * 6, stepDur * 4)
                                 }
                                 Style.CompMode.POWER -> {
@@ -101,11 +141,23 @@ object Arranger {
                             }
                         }
                         // quand la guitare accompagne, le piano de Bermet joue les accords (blanches)
-                        if (!pianoIsComp && (s == 0 || s == style.steps / 2)) for (v in voicing(c, 57)) on(PIANO, t, v, 66, beat * beats / 2 * 0.95)
+                        if (!pianoIsComp && (s == 0 || s == style.steps / 2)) for (v in led(PIANO, c, 57, true)) on(PIANO, t, v, 66, beat * beats / 2 * 0.95)
                     }
                     // nappe
                     if (part.pad && (s == 0 || (chords.size > 1 && s == style.steps / 2))) {
-                        for (v in voicing(c, 60)) on(PAD, t, v, 50, beat * beats / chords.size * 0.98)
+                        val before = lastVoicing[PAD]
+                        val vs = led(PAD, c, 60, part.energy <= 2)
+                        val len = beat * beats / chords.size * 0.98
+                        // le retard des cordes (4-3, 9-8) : la voix du dessus garde sa note un demi-temps, puis descend
+                        val top = vs.last()
+                        val held = before?.last()
+                        val pcs = vs.map { Math.floorMod(it, 12) }
+                        for (v in vs) {
+                            if (v == top && held != null && part.energy <= 2 && held - top in 1..2 && Math.floorMod(held, 12) !in pcs) {
+                                on(PAD, t, held, 48, beat * 0.5)
+                                on(PAD, t + beat * 0.5, top, 46, len - beat * 0.5)
+                            } else on(PAD, t, v, 50, len)
+                        }
                     }
                 }
             }
@@ -126,12 +178,23 @@ object Arranger {
         }
         // la fin : un dernier accord tenu, une cymbale
         val end = bar0 * beats * beat
+        curBar = end
+        curPart = plan.parts.size
+        curEnergy = 2
         plan.parts.lastOrNull()?.let { last ->
             val (c, _) = ChordName.parse(last.chords.lastOrNull() ?: "") ?: (Chord(plan.key, intArrayOf(0, 4, 7), "") to null)
-            for (v in voicing(c, 55)) on(PIANO, end, v, 70, beat * beats * 1.5)
+            for (v in led(PIANO, c, 55, false)) on(PIANO, end, v, 70, beat * beats * 1.5)
             on(BASS, end, bassNote(c, null, 'R', 0), 90, beat * beats * 1.5)
             if (last.drums || plan.parts.any { it.drums }) { on(DRUMS, end, Style.CRASH, 100, 2.0); on(DRUMS, end, Style.KICK, 100, 0.3) }
         }
+        // les musiciens jouent ce qui est écrit
+        val ev = HashMap<Int, ArrayList<MidiWriter.Event>>()
+        for (x in Feel.apply(written, plan.style, plan.seed)) {
+            val l = ev.getOrPut(x.ch) { ArrayList() }
+            l.add(MidiWriter.Event(x.t, 0x90, x.n, x.v.coerceIn(1, 127)))
+            l.add(MidiWriter.Event(x.t + x.len.coerceAtLeast(0.03), 0x80, x.n, 0))
+        }
+        for (l in ev.values) l.sortBy { it.time }
         val programs = mapOf(MEL to plan.melodyProgram, PIANO to 0, BASS to style.bassProgram, PAD to (if (style.padProgram >= 0) style.padProgram else 48),
             GTR to style.compProgram, DRUMS to 0)
         val names = mapOf(MEL to "Mélodie", PIANO to "Piano", BASS to "Basse", PAD to "Nappe", GTR to "Guitare", DRUMS to "Batterie")
@@ -161,6 +224,35 @@ object Arranger {
 
     private fun voicing(c: Chord, low: Int): List<Int> =
         c.intervals.map { iv -> low + Math.floorMod(c.root + iv - low, 12) }.distinct().sorted()
+
+    /**
+     * Les couleurs de l'harmonie (repris de Riffmaker) : un accord parfait s'enrichit selon le style —
+     * septièmes et neuvièmes en jazz et en bossa, neuvième douce dans la ballade et la pop calme.
+     */
+    private fun colored(c: Chord, plan: Plan, color: Boolean): IntArray {
+        val iv = c.intervals
+        if (!color || iv.size != 3) return iv
+        val major = 4 in iv && 7 in iv
+        val minor = 3 in iv && 7 in iv
+        val deg = Math.floorMod(c.root - plan.key, 12)
+        val dominant = major && deg == (if (plan.minor) 7 else 7)
+        return when (plan.style) {
+            "jazz" -> when {
+                dominant -> intArrayOf(0, 4, 10, 14)
+                major -> intArrayOf(0, 4, 11, 14)
+                minor -> intArrayOf(0, 3, 10, 14)
+                else -> iv
+            }
+            "bossa" -> when {
+                dominant -> intArrayOf(0, 4, 7, 10)
+                major -> intArrayOf(0, 4, 7, 11)
+                minor -> intArrayOf(0, 3, 7, 10)
+                else -> iv
+            }
+            "ballade", "pop", "valse" -> if ((major || minor) && !dominant && (deg == 0 || deg == 5 || (plan.minor && deg == 8))) iv + 14 else iv
+            else -> iv
+        }
+    }
 
     /** Des rythmes d'une mesure (temps, durée), du plus calme au plus vif. */
     private val RHYTHMS4 = listOf(
