@@ -25,6 +25,7 @@ button:hover,.bouton:hover{background:rgba(255,255,255,.14)}
 .principal{background:linear-gradient(135deg,var(--or-clair),var(--or-fonce));color:#14121F;border:none;font-weight:600}
 .principal:hover{filter:brightness(1.07);background:linear-gradient(135deg,var(--or-clair),var(--or-fonce))}
 input[type=text]{font:inherit;font-size:28px;letter-spacing:12px;text-align:center;width:200px;padding:10px;border-radius:16px;border:1px solid var(--bord);background:rgba(0,0,0,.25);color:var(--texte)}
+#cle{font:inherit;font-size:17px;padding:12px 16px;border-radius:16px;border:1px solid var(--bord);background:rgba(0,0,0,.25);color:var(--texte)}
 #zone{border:2px dashed rgba(255,255,255,.22);border-radius:20px;padding:34px;text-align:center;color:var(--discret);transition:.15s}
 #zone.survol{border-color:var(--or);background:rgba(232,184,109,.08);color:var(--texte)}
 #zone strong{color:var(--texte);font-size:19px;font-weight:500;display:block;margin-bottom:6px}
@@ -75,6 +76,15 @@ footer{color:var(--discret);font-size:13px;text-align:center;margin-top:28px;opa
         <a class="bouton principal" id="sauvegarde" href="#">⬇ Tout sauvegarder (.zip)</a>
         <button id="rafraichir">↻ Actualiser</button>
       </div>
+    </section>
+    <section class="verre bloc">
+      <p class="titre-bloc">✨ LA CLÉ DE L’IA GRATUITE (COMPOSITEUR)</p>
+      <p style="margin:0 0 12px;opacity:.8">Colle ici ta clé gratuite Mistral (console.mistral.ai) ou Groq (console.groq.com) : elle part sur la tablette et y reste.</p>
+      <form id="form-cle" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+        <input id="cle" type="password" autocomplete="off" placeholder="la clé" style="flex:1;min-width:220px;letter-spacing:normal">
+        <button class="principal" type="submit">Envoyer à la tablette</button>
+      </form>
+      <div id="etat-cle" style="margin-top:10px"></div>
     </section>
   </div>
   <footer>Piano Orchestra · la page reste sur ton réseau, rien ne part sur internet.</footer>
@@ -160,6 +170,15 @@ footer{color:var(--discret);font-size:13px;text-align:center;margin-top:28px;opa
     code = $('code').value.trim();
     try { localStorage.setItem('po_code', code); } catch (err) {}
     charger();
+  });
+  $('form-cle').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var cle = $('cle').value.trim();
+    if (cle.length < 10) { $('etat-cle').textContent = 'Cette clé paraît trop courte.'; return; }
+    api('/api/settings/ai-key', { method: 'PUT', body: cle }).then(function (r) {
+      $('etat-cle').textContent = r.ok ? '✅ Clé reçue par la tablette : le compositeur écrira avec l’IA quand il y a internet.' : 'La tablette a refusé la clé (' + r.status + ').';
+      if (r.ok) $('cle').value = '';
+    }).catch(function () { $('etat-cle').textContent = 'La tablette ne répond pas.'; });
   });
   $('filtres').addEventListener('click', function (e) { var t = e.target.getAttribute('data-t'); if (t) { filtre = t; dessiner(); } });
   $('rafraichir').addEventListener('click', charger);
