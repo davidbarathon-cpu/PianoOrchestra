@@ -51,8 +51,7 @@ object Arranger {
         val markers = ArrayList<Pair<Double, String>>()
         var bar0 = 0
         val scale = if (plan.minor) intArrayOf(0, 2, 3, 5, 7, 8, 10) else intArrayOf(0, 2, 4, 5, 7, 9, 11)
-        val melodies = HashMap<String, List<Plan.Note>>()
-        var lastPitch = 67 + plan.key % 5
+        val mels = melodies(plan)
 
         plan.parts.forEachIndexed { pi, part ->
             val t0 = bar0 * beats * beat
@@ -162,17 +161,13 @@ object Arranger {
                 }
             }
             // la mélodie
-            if (part.melody) {
-                // une mélodie écrite (IA en ligne) sert aussi aux parties du même type qui reviennent
-                val notes = part.notes?.also { melodies[part.type] = it } ?: melodies.getOrPut(part.type) {
-                    melody(plan, part, beats, scale, lastPitch, Random(plan.seed * 31 + part.type.hashCode()))
-                }
+            val notes = mels[pi]
+            if (notes != null) {
                 for (n in notes) {
                     if (n.bar >= part.bars) continue
                     val t = t0 + (n.bar * beats + n.beat) * beat
                     on(MEL, t, n.pitch, 88 + part.energy * 6 + (if (n.beat % 1.0 == 0.0) 4 else 0), n.length * beat * 0.95)
                 }
-                notes.lastOrNull()?.let { lastPitch = it.pitch }
             }
             bar0 += part.bars
         }
@@ -204,6 +199,26 @@ object Arranger {
         }
         val midi = MidiWriter.write(tracks, plan.title, plan.tempo.toDouble(), beats, markers)
         return Result(midi, plan.toJson(), end + beat * beats * 1.5)
+    }
+
+    /**
+     * La mélodie de chaque partie (null : pas de mélodie) : celle qui est écrite (IA en ligne, son idée),
+     * sinon celle que la tablette invente ; une partie qui revient reprend la mélodie de la première du même type.
+     */
+    fun melodies(plan: Plan): List<List<Plan.Note>?> {
+        val beats = Style.byId(plan.style).beats
+        val scale = if (plan.minor) intArrayOf(0, 2, 3, 5, 7, 8, 10) else intArrayOf(0, 2, 4, 5, 7, 9, 11)
+        val byType = HashMap<String, List<Plan.Note>>()
+        var lastPitch = 67 + plan.key % 5
+        return plan.parts.map { part ->
+            if (!part.melody) null else {
+                val notes = part.notes?.also { byType[part.type] = it } ?: byType.getOrPut(part.type) {
+                    melody(plan, part, beats, scale, lastPitch, Random(plan.seed * 31 + part.type.hashCode()))
+                }
+                notes.lastOrNull()?.let { lastPitch = it.pitch }
+                notes
+            }
+        }
     }
 
     private fun bassNote(c: Chord, slash: Int?, deg: Char, bar: Int): Int {

@@ -319,11 +319,30 @@ class App : Application() {
         } else recorder.start()
     }
 
+    /** La dernière idée enregistrée en jeu libre, et celle que le compositeur doit continuer en s'ouvrant. */
+    val lastIdea = MutableStateFlow<com.pianoorchestra.compose.Idea?>(null)
+    @Volatile var pendingIdea: com.pianoorchestra.compose.Idea? = null
+
+    /** La suite de son idée : l'IA en ligne si possible (son idée reste intacte), sinon la tablette. Hors du fil principal. */
+    fun continueIdea(idea: com.pianoorchestra.compose.Idea, lang: String, seed: Long = System.nanoTime()): Composed {
+        if (aiReady) {
+            try {
+                val p = com.pianoorchestra.compose.OnlineComposer.continueIdea(com.pianoorchestra.compose.IdeaComposer.toJson(idea), lang == "ru", prefs.aiKey, prefs.aiFast)
+                return Composed(com.pianoorchestra.compose.IdeaComposer.keep(p, idea).copy(
+                    request = if (lang == "ru") "Продолжение моей идеи" else "La suite de mon idée", seed = seed), null)
+            } catch (e: Exception) {
+                return Composed(com.pianoorchestra.compose.IdeaComposer.compose(idea, seed, lang), e.message)
+            }
+        }
+        return Composed(com.pianoorchestra.compose.IdeaComposer.compose(idea, seed, lang), null)
+    }
+
     /** Jeu libre : enregistrer une composition (Bermet + le groupe), puis la garder avec sa grille d'accords. */
     fun toggleComposition() {
         if (band.state.value.recording) {
             band.stopRecording { comp ->
                 if (comp == null) return@stopRecording
+                lastIdea.value = comp.idea?.takeIf { it.bars >= 2 }
                 val name = library.saveRecording(comp.midi, getString(R.string.composition_prefix))
                 runCatching { java.io.File(library.songsDir, "$name.plan.json").writeText(comp.planJson) }
                 libraryVersion.value++

@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
                         Screen.KEYBOARD -> KeyboardScreen(app, lang) { screen = Screen.HOME }
                         Screen.PLAYALONG -> PlayAlongScreen(app, lang, onBack = { screen = Screen.HOME }, autoOpen = autoSong, autoPlay = autoPlay, openId = resumeId,
                             onCatalog = { resumeId = null; catalogBack = Screen.PLAYALONG; screen = Screen.CATALOG })
-                        Screen.FREEPLAY -> FreePlayScreen(app, lang) { screen = Screen.HOME }
+                        Screen.FREEPLAY -> FreePlayScreen(app, lang, onBack = { screen = Screen.HOME }, onIdea = { screen = Screen.COMPOSER })
                         Screen.SETTINGS -> SettingsScreen(app) { screen = Screen.HOME }
                         Screen.EXCHANGE -> ExchangeScreen(app) { screen = Screen.HOME }
                         Screen.COMPOSER -> ComposerScreen(app, lang, onBack = { screen = Screen.HOME },

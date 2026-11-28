@@ -221,6 +221,19 @@ object Composer {
         val t = " " + norm(text) + " "
         var p = plan
         var changed = false
+        // garder une partie (repris des pistes verrouillées de Riffmaker) : « garde la mélodie, change le reste »
+        val keepMelody = listOf("garde la melodie", "garder la melodie", "meme melodie", "garde ma melodie", "keep the melody",
+            "оставь мелод", "сохрани мелод", "та же мелод", "ту же мелод").any { norm(it) in t }
+        if (keepMelody) {
+            val frozen = Arranger.melodies(p)
+            p = p.copy(parts = p.parts.mapIndexed { i, x -> x.copy(notes = frozen[i] ?: x.notes) })
+            val r0 = read(text)
+            val newStyle = r0.style?.takeIf { it != p.style && com.pianoorchestra.band.Style.byId(it).beats == com.pianoorchestra.band.Style.byId(p.style).beats }
+            // un autre accompagnement : un autre style si elle le dit, sinon d'autres façons de jouer
+            p = p.copy(style = newStyle ?: p.style, seed = seed,
+                tempo = if (newStyle != null) com.pianoorchestra.band.Style.byId(newStyle).bpm.coerceIn(p.tempo - 25, p.tempo + 25) else p.tempo)
+            changed = true
+        }
         if (listOf("plus lent", "moins vite", "ralenti", "медленн", "slower").any { norm(it) in t }) { p = p.copy(tempo = (p.tempo * 0.88).toInt().coerceAtLeast(40)); changed = true }
         if (listOf("plus vite", "plus rapide", "accelere", "быстре", "faster").any { norm(it) in t }) { p = p.copy(tempo = (p.tempo * 1.12).toInt().coerceAtMost(220)); changed = true }
         Regex("(\\d{2,3})\\s*(bpm)?").findAll(t).map { it.groupValues[1].toInt() }.firstOrNull { it in 40..220 }?.let {
@@ -234,12 +247,12 @@ object Composer {
         }
         val r = read(text)
         if (r.key != null && r.key != p.key && ("en " in t || "в " in t || "тональ" in t || "tonalite" in t)) { p = transpose(p, Math.floorMod(r.key - p.key + 6, 12) - 6); changed = true }
-        if (r.style != null && r.style != p.style) {
+        if (!keepMelody && r.style != null && r.style != p.style) {
             val again = compose(read(plan.request).copy(style = r.style, key = p.key, minor = p.minor, tempo = null), plan.seed, plan.title)
             p = again.copy(request = plan.request + " · " + text); changed = true
         }
-        if (listOf("en mineur", "plus triste", "минор", "грустн").any { norm(it) in t } && !p.minor ||
-            listOf("en majeur", "plus joyeux", "plus gai", "мажор", "весел").any { norm(it) in t } && p.minor) {
+        if (!keepMelody && (listOf("en mineur", "plus triste", "минор", "грустн").any { norm(it) in t } && !p.minor ||
+            listOf("en majeur", "plus joyeux", "plus gai", "мажор", "весел").any { norm(it) in t } && p.minor)) {
             val minor = !p.minor
             val newKey = if (minor) Math.floorMod(p.key + 9, 12) else Math.floorMod(p.key + 3, 12)    // la relative
             p = compose(read(plan.request).copy(style = p.style, key = newKey, minor = minor, tempo = p.tempo), plan.seed, plan.title)
@@ -254,7 +267,7 @@ object Composer {
             val bridge = Plan.Part("pont", "Pont", 4, bridgeG.map { degreeToChord(it, p.key, p.minor) }, 2, pad = true)
             p = p.copy(parts = p.parts.take(i) + bridge + p.parts.drop(i)); changed = true
         }
-        if (listOf("autre melodie", "nouvelle melodie", "друг мелод", "нов мелод").any { norm(it) in t }) {
+        if (!keepMelody && listOf("autre melodie", "nouvelle melodie", "друг мелод", "нов мелод").any { norm(it) in t }) {
             p = p.copy(seed = seed, parts = p.parts.map { it.copy(notes = null) }); changed = true
         }
         if (listOf("plus court", "короче").any { norm(it) in t }) {

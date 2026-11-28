@@ -90,7 +90,7 @@ class Band : Sequencer {
     }
 
     /** Une composition finie : le MIDI (une piste par musicien) et sa grille d'accords pour l'app et Riffmaker. */
-    class Composition(val midi: ByteArray, val planJson: String, val bars: Int)
+    class Composition(val midi: ByteArray, val planJson: String, val bars: Int, val idea: com.pianoorchestra.compose.Idea? = null)
 
     /** Commence à enregistrer : Bermet et tout le groupe, calés sur les mesures. */
     fun startRecording() = post {
@@ -138,7 +138,18 @@ class Band : Sequencer {
         val plan = "{\"titre\":\"Composition\",\"tempo\":${t.bpm},\"style\":\"${t.styleName}\",\"source\":\"Piano Orchestra\"," +
             "\"sections\":[{\"type\":\"couplet\",\"mesures\":$bars,\"accords\":[" +
             grid.joinToString(",") { "\"" + it.replace("\"", "") + "\"" } + "]}]}"
-        return Composition(midi, plan, bars)
+        // son idée, pour « la suite de mon idée » : ses accords et les notes de sa main droite
+        val mine = t.events[0].orEmpty().sortedBy { it.time }
+        val open = HashMap<Int, Double>()
+        val notes = ArrayList<Triple<Double, Double, Int>>()
+        for (e in mine) {
+            val k = e.status and 0xF0
+            if (k == 0x90 && e.d2 > 0) open[e.d1] = e.time - t0
+            else if (k == 0x80 || k == 0x90) open.remove(e.d1)?.let { s0 -> notes.add(Triple(s0, e.time - t0 - s0, e.d1)) }
+        }
+        for ((p, s0) in open) notes.add(Triple(s0, (end - s0).coerceAtLeast(0.1), p))     // encore tenues à l'arrêt
+        val idea = com.pianoorchestra.compose.Idea.fromTake(t.styleName, t.bpm, t.beats, grid, notes, split)
+        return Composition(midi, plan, bars, idea)
     }
 
     /** Appelé quand le groupe démarre (pour arrêter le lecteur de morceaux). */

@@ -324,4 +324,13 @@
     <string name="lists_delete_sub">Les morceaux restent dans la bibliothèque, seule la liste disparaît.</string>
     <string name="lists_favorite">Favori</string>
     <string name="lists_add">Ajouter à une liste</string>
+    <!-- la suite de mon idée -->
+    <string name="idea_continue">La suite de mon idée</string>
+    <string name="idea_continue_sub">Tes %1$d mesures deviennent un morceau complet</string>
+    <!-- fournée d'idées, garder la mélodie -->
+    <string name="composer_batch">4 idées</string>
+    <string name="composer_batch_sub">Pas encore d’idée précise ? Écoute quatre propositions et garde ta préférée.</string>
+    <string name="composer_batch_title">Quatre idées : écoute, puis garde ta préférée</string>
+    <string name="composer_batch_keep">Garder</string>
+    <string name="chip_keep_melody">Garder la mélodie, changer l’accompagnement</string>
 </resources>

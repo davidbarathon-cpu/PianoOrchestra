@@ -27,6 +27,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Piano
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -107,8 +110,12 @@ fun ComposerScreen(app: App, lang: String, onBack: () -> Unit, onPlayAlong: (Str
     var render by remember { mutableStateOf<Arranger.Result?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
     var savedId by remember { mutableStateOf<String?>(null) }
+    // l'idée jouée en jeu libre que ce morceau continue (null : un morceau demandé par écrit)
+    var idea by remember { mutableStateOf<com.pianoorchestra.compose.Idea?>(null) }
+    // une fournée d'idées à écouter, avant d'en garder une (repris des « idées » de Riffmaker)
+    val batch = remember { mutableStateListOf<Pair<Plan, Arranger.Result>>() }
     val playerState by app.player.state.collectAsState()
-    val previewing = playerState.playing && playerState.song?.name == plan?.title
+    val previewing = playerState.playing && batch.isEmpty() && playerState.song?.name == plan?.title
 
     DisposableEffect(Unit) { onDispose { if (app.player.state.value.song?.name == plan?.title) app.player.stop() } }
 
@@ -134,11 +141,42 @@ fun ComposerScreen(app: App, lang: String, onBack: () -> Unit, onPlayAlong: (Str
     }
     fun compose() {
         val q = text.trim().ifBlank { context.getString(R.string.ex_1) }
+        idea = null
         run { app.compose(q) }
     }
     fun modify(what: String) {
         val p = plan ?: return
         run { app.modify(p, what) }
+    }
+    fun preview(p: Plan, r: Arranger.Result) {
+        val song = runCatching { Song.parse(r.midi, p.title).also { it.attachPlan(r.planJson) } }.getOrNull() ?: return
+        app.band.stop()
+        app.player.load(song)
+        app.player.setUserPart(-1)
+        app.player.play()
+    }
+    /** Quatre idées courtes, de styles différents si elle n'en a pas demandé un, à écouter avant de choisir. */
+    fun ideas() {
+        if (busy) return
+        val q = text.trim().ifBlank { context.getString(R.string.ex_1) }
+        busy = true
+        app.player.stop()
+        scope.launch {
+            val out = withContext(Dispatchers.IO) {
+                runCatching {
+                    val req = com.pianoorchestra.compose.Composer.read(q)
+                    val seed = System.nanoTime()
+                    val styles = if (req.style != null) List(4) { req.style }
+                        else listOf("ballade", "pop", "bossa", "valse", "jazz", "rock").shuffled(kotlin.random.Random(seed)).take(4)
+                    styles.mapIndexed { i, st ->
+                        val p = com.pianoorchestra.compose.Composer.compose(req.copy(style = st, length = com.pianoorchestra.compose.Composer.Length.SHORT), seed + i * 7919)
+                        p to Arranger.render(p)
+                    }
+                }.getOrNull()
+            }
+            busy = false
+            if (out != null) { idea = null; batch.clear(); batch.addAll(out) }
+        }
     }
     fun listen() {
         val p = plan ?: return
@@ -166,6 +204,12 @@ fun ComposerScreen(app: App, lang: String, onBack: () -> Unit, onPlayAlong: (Str
         val ex = listOf(R.string.ex_1, R.string.ex_2, R.string.ex_3, R.string.ex_4, R.string.ex_5, R.string.ex_6)
         val q = autoRequest?.toIntOrNull()?.let { n -> ex.getOrNull(n - 1)?.let { context.getString(it) } } ?: autoRequest
         if (!q.isNullOrBlank()) { text = q; compose() }
+        // la suite de son idée, demandée depuis le jeu libre
+        app.pendingIdea?.let { i ->
+            app.pendingIdea = null
+            idea = i
+            run { app.continueIdea(i, lang) }
+        }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -210,13 +254,50 @@ fun ComposerScreen(app: App, lang: String, onBack: () -> Unit, onPlayAlong: (Str
                                         fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(R.string.composer_batch_sub), color = Po.Muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                                GlassPill(stringResource(R.string.composer_batch), Icons.Rounded.Casino) { ideas() }
+                            }
                         }
                     }
                 }
             }
             val result: @Composable (Modifier) -> Unit = { m ->
                 val p = plan
-                Panel(m) {
+                if (batch.isNotEmpty()) Panel(m) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SectionTitle(stringResource(R.string.composer_batch_title))
+                        for ((bp, br) in batch.toList()) {
+                            val playingThis = playerState.playing && playerState.song?.name == bp.title
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White.copy(alpha = 0.06f))
+                                    .border(1.dp, if (playingThis) Po.Gold else Po.Stroke, RoundedCornerShape(22.dp)).padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    Modifier.size(52.dp).clip(CircleShape).background(if (playingThis) Po.tealBrush else Po.accentBrush)
+                                        .clickable { if (playingThis) app.player.stop() else preview(bp, br) },
+                                    contentAlignment = Alignment.Center
+                                ) { Icon(if (playingThis) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, null, tint = Po.Night) }
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(bp.title, color = Po.Text, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                                    Text("${composerStyle(bp.style, lang)} · ${bp.keyName(lang)} · ${bp.tempo} BPM", color = Po.Muted, fontSize = 14.sp)
+                                }
+                                GlassPill(stringResource(R.string.composer_batch_keep)) {
+                                    app.player.stop()
+                                    // l'idée choisie devient un morceau complet, avec la même musique
+                                    val full = com.pianoorchestra.compose.Composer.compose(
+                                        com.pianoorchestra.compose.Composer.read(bp.request).copy(style = bp.style, key = bp.key, minor = bp.minor, tempo = bp.tempo),
+                                        bp.seed, bp.title)
+                                    batch.clear()
+                                    run { App.Composed(full, null) }
+                                }
+                            }
+                        }
+                        TextButton(onClick = { app.player.stop(); batch.clear() }) { Text(stringResource(R.string.cancel), color = Po.Muted) }
+                    }
+                } else Panel(m) {
                     if (p == null) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 30.dp), horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -258,7 +339,9 @@ fun ComposerScreen(app: App, lang: String, onBack: () -> Unit, onPlayAlong: (Str
                             }
                             GlassPill(stringResource(R.string.composer_play_along), Icons.Rounded.Piano) { playAlong() }
                             GlassPill(stringResource(R.string.composer_again), Icons.Rounded.Refresh) {
-                                if (p.source != "tablette" && app.aiReady) run { app.compose(p.request.substringBefore(" · ")) }
+                                val i = idea
+                                if (i != null) run { app.continueIdea(i, lang) }
+                                else if (p.source != "tablette" && app.aiReady) run { app.compose(p.request.substringBefore(" · ")) }
                                 else run { App.Composed(com.pianoorchestra.compose.Composer.compose(
                                     com.pianoorchestra.compose.Composer.read(p.request.substringBefore(" · ")), System.nanoTime()), null) }
                             }
@@ -267,15 +350,20 @@ fun ComposerScreen(app: App, lang: String, onBack: () -> Unit, onPlayAlong: (Str
                         SectionTitle(stringResource(R.string.composer_change), Modifier.padding(top = 6.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             for (res in listOf(R.string.chip_slower, R.string.chip_faster, R.string.chip_happier, R.string.chip_sadder,
-                                R.string.chip_up, R.string.chip_no_drums, R.string.chip_other_melody)) {
+                                R.string.chip_up, R.string.chip_no_drums, R.string.chip_other_melody, R.string.chip_keep_melody)) {
                                 val label = stringResource(res)
                                 val french = when (res) {
                                     R.string.chip_slower -> "plus lent"; R.string.chip_faster -> "plus rapide"
                                     R.string.chip_happier -> "plus joyeux, en majeur"; R.string.chip_sadder -> "plus triste, en mineur"
                                     R.string.chip_up -> "monte d'un ton"; R.string.chip_no_drums -> "sans batterie"
+                                    R.string.chip_keep_melody -> "garde la mélodie, change le reste"
                                     else -> "autre mélodie"
                                 }
-                                Chip(label, selected = false) { modify(french) }
+                                // garder la mélodie : toujours sur la tablette, pour qu'elle reste note pour note
+                                if (res == R.string.chip_keep_melody) Chip(label, selected = false) {
+                                    val cur = plan
+                                    if (cur != null) run { com.pianoorchestra.compose.Composer.modify(cur, french)?.let { App.Composed(it, null) } }
+                                } else Chip(label, selected = false) { modify(french) }
                             }
                         }
                         Row(

@@ -202,6 +202,20 @@ class EngineTest {
         assertTrue("4 mesures environ", comp.bars in 4..5)
         assertEquals(listOf("C", "Am", "F", "G"), song.chords.map { it.name }.take(4))
         File("build/test-wav").apply { mkdirs() }.resolve("composition.mid").writeBytes(comp.midi)
+
+        // la suite de son idée : son couplet gardé (accords + sa note de mélodie), le reste écrit autour, en do majeur
+        val idea = comp.idea ?: error("pas d'idée")
+        assertEquals(listOf("C", "Am", "F", "G"), idea.chords.take(4))
+        assertTrue("sa mélodie : ${idea.melody}", idea.melody.count { it.pitch == 72 } >= 4)
+        val plan = com.pianoorchestra.compose.IdeaComposer.compose(idea, 3, "fr")
+        assertEquals(0, plan.key); assertEquals(false, plan.minor)
+        assertEquals(72, plan.tempo); assertEquals("ballade", plan.style)
+        val verse = plan.parts.first { it.type == "couplet" }
+        assertEquals(listOf("C", "Am", "F", "G"), verse.chords.take(4))
+        assertTrue(verse.notes!!.all { it.pitch == 72 })
+        assertTrue(plan.parts.any { it.type == "refrain" } && plan.totalBars >= 32)
+        val full = com.pianoorchestra.compose.Arranger.render(plan)
+        assertTrue(full.seconds > 60)
     }
 
     private fun writeWav(f: File, pcm: ShortArray, rate: Int) {

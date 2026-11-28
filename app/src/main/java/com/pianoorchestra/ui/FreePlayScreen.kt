@@ -1,5 +1,6 @@
 package com.pianoorchestra.ui
 
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -62,8 +63,9 @@ private val STYLE_NAMES = mapOf(
 /** Jeu libre : Bermet joue des accords de la main gauche, le groupe suit dans le style choisi. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FreePlayScreen(app: App, lang: String, onBack: () -> Unit) {
+fun FreePlayScreen(app: App, lang: String, onBack: () -> Unit, onIdea: () -> Unit = {}) {
     val st by app.band.state.collectAsState()
+    val idea by app.lastIdea.collectAsState()
     val keys by app.live.keys.collectAsState()
     val names = stringArrayResource(R.array.note_names)
     var tempoDrag by remember { mutableStateOf<Float?>(null) }
@@ -123,6 +125,22 @@ fun FreePlayScreen(app: App, lang: String, onBack: () -> Unit) {
                             BigButton("${stringResource(R.string.variation)} ${if (st.variation == 0) "A" else "B"}", null) { app.band.variation() }
                             BigButton(stringResource(R.string.ending), if (st.ending) Po.Danger else null) { app.band.ending() }
                             RecordButton(st.recording, st.recordSeconds) { app.toggleComposition() }
+                        }
+                        // son idée vient d'être enregistrée : la tablette peut en faire un morceau complet
+                        if (idea != null && !st.recording) {
+                            Row(
+                                Modifier.clip(RoundedCornerShape(50)).background(Brush.linearGradient(listOf(Color(0xFFFFB3CF), Color(0xFF8A6BFF))))
+                                    .clickable { app.pendingIdea = idea; app.band.stop(); onIdea() }
+                                    .padding(horizontal = 26.dp, vertical = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Rounded.AutoAwesome, null, tint = Color.White)
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text(stringResource(R.string.idea_continue), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(R.string.idea_continue_sub, idea!!.bars), color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
+                                }
+                            }
                         }
                     }
                 }

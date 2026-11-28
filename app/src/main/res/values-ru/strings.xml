@@ -317,4 +317,13 @@
     <string name="lists_delete_sub">Пьесы останутся в библиотеке, исчезнет только список.</string>
     <string name="lists_favorite">Избранное</string>
     <string name="lists_add">Добавить в список</string>
+    <!-- продолжение идеи -->
+    <string name="idea_continue">Продолжение моей идеи</string>
+    <string name="idea_continue_sub">Твои %1$d такта станут целой пьесой</string>
+    <!-- несколько идей, сохранить мелодию -->
+    <string name="composer_batch">4 идеи</string>
+    <string name="composer_batch_sub">Нет точной идеи? Послушай четыре варианта и выбери любимый.</string>
+    <string name="composer_batch_title">Четыре идеи: послушай и выбери любимую</string>
+    <string name="composer_batch_keep">Выбрать</string>
+    <string name="chip_keep_melody">Оставить мелодию, сменить аккомпанемент</string>
 </resources>

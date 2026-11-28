@@ -63,6 +63,15 @@ Règles :
             "Renvoie le plan complet modifié (garde ce qu'elle n'a pas demandé de changer, y compris la mélodie).", key, fast)
             .let { (p, who) -> p.copy(request = plan.request + " · " + request, source = who, seed = plan.seed) }
 
+    /** La suite de son idée : elle a joué le début (le couplet), l'IA écrit le morceau complet autour. */
+    fun continueIdea(ideaJson: String, ru: Boolean, key: String, fast: Boolean): Plan =
+        call("Bermet a joué au piano le début d'un morceau : voici son couplet (accords et mélodie, plan JSON) :\n$ideaJson\n\n" +
+            "Écris le morceau complet autour de son idée, dans la même tonalité, le même style et le même tempo : une intro, " +
+            "ses couplets (son idée, sans y toucher), un refrain qui contraste et qui monte (nouvelle grille, mélodie plus haute), " +
+            "éventuellement un pont, un dernier refrain et une fin. Écris les notes du refrain et du pont. " +
+            "Noms des parties et titre en " + (if (ru) "russe" else "français") + ".", key, fast)
+            .let { (p, who) -> p.copy(source = who) }
+
     /** Le meilleur modèle d'abord ; s'il est saturé ou inconnu, le rapide. Renvoie le plan et qui l'a écrit. */
     private fun call(user: String, key: String, fast: Boolean): Pair<Plan, String> {
         val p = providerFor(key)
