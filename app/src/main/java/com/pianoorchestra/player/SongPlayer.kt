@@ -54,6 +54,8 @@ class SongPlayer : Sequencer {
     private var soloed = BooleanArray(0)
     private var volume = FloatArray(0)
     private var userPart = -1
+    private var hands = Hands.NONE
+    private var transpose = 0
     private var sounding = Array(0) { BooleanArray(128) }
     private val guideNotes = BooleanArray(128)
     private var tempo = 1.0
@@ -92,6 +94,8 @@ class SongPlayer : Sequencer {
         volume = FloatArray(n) { 1f }
         sounding = Array(n) { BooleanArray(128) }
         userPart = -1
+        hands = Hands.NONE
+        transpose = 0
         t = 0.0
         idx = 0
         loopA = -1.0; loopB = -1.0; loops = 0
@@ -129,7 +133,38 @@ class SongPlayer : Sequencer {
         publish(force = true)
     }
 
-    fun setUserPart(part: Int) = post { synth -> userPart = part; silence(synth, part); waitingFor = null; refreshGuide() }
+    fun setUserPart(part: Int) = setHands(part, 0)
+
+    /** Ma partie et la main travaillée (0 les deux, 1 la droite, 2 la gauche) : la tablette joue l'autre main. */
+    fun setHands(part: Int, hand: Int) {
+        // calculé hors du fil audio quand c'est possible (le partage des mains parcourt tout le morceau)
+        val pre = _state.value.song
+        val h = if (pre == null || part < 0) Hands.NONE else Hands.of(pre, part, hand)
+        post { synth ->
+            stopNotes(synth)
+            userPart = part
+            val cur = song
+            hands = if (part < 0 || cur == null) Hands.NONE else if (cur === pre) h else Hands.of(cur, part, hand)
+            waitingFor = null
+            checkedUntil = idx - 1
+            java.util.Arrays.fill(guideNotes, false)
+            refreshGuide()
+            publish(force = true)
+        }
+    }
+
+    /** Jouer le morceau plus haut ou plus bas (en demi-tons, de -6 à +6). La batterie ne bouge pas. */
+    fun setTranspose(semis: Int) = post { synth ->
+        stopNotes(synth)
+        transpose = semis.coerceIn(-6, 6)
+        java.util.Arrays.fill(guideNotes, false)
+        refreshGuide()
+        publish(force = true)
+    }
+
+    /** La hauteur réellement jouée (transposée), sauf pour la batterie. */
+    private fun tp(e: SongEvent): Int = if ((e.status and 0x0F) == 9) e.d1 else (e.d1 + transpose).coerceIn(0, 127)
+    private fun isUser(e: SongEvent): Boolean = hands.isUser(e.part, e.d1, e.time)
     fun setMuted(part: Int, value: Boolean) = post { synth -> if (part in muted.indices) { muted[part] = value; applyMix(synth) } }
     fun setSolo(part: Int, value: Boolean) = post { synth -> if (part in soloed.indices) { soloed[part] = value; applyMix(synth) } }
     fun setVolume(part: Int, value: Float) = post { synth -> if (part in volume.indices) { volume[part] = value; applyMix(synth) } }
@@ -187,13 +222,13 @@ class SongPlayer : Sequencer {
             var k = checkedUntil + 1
             while (k < events.size && events[k].time < tEnd) {
                 val e = events[k]
-                if (e.part == userPart && (e.status and 0xF0) == 0x90 && e.d2 > 0 && e.time >= startAt) {
+                if ((e.status and 0xF0) == 0x90 && e.d2 > 0 && e.time >= startAt && isUser(e)) {
                     // l'accord attendu : toutes les notes de ma partie qui commencent ensemble
                     val group = ArrayList<Int>()
                     var j = k
                     while (j < events.size && events[j].time < e.time + 0.06) {
                         val g = events[j]
-                        if (g.part == userPart && (g.status and 0xF0) == 0x90 && g.d2 > 0) group.add(g.d1)
+                        if ((g.status and 0xF0) == 0x90 && g.d2 > 0 && isUser(g)) group.add(tp(g))
                         j++
                     }
                     val played = group.all { clockFrames - playedAt[it] < sampleRate * 3L / 4 }
@@ -248,7 +283,7 @@ class SongPlayer : Sequencer {
         var best = Double.MAX_VALUE
         while (k < s.events.size && s.events[k].time < t + beat) {
             val e = s.events[k]
-            if (e.part == userPart && (e.status and 0xF0) == 0x90 && e.d2 > 0 && e.d1 == note) {
+            if ((e.status and 0xF0) == 0x90 && e.d2 > 0 && tp(e) == note && isUser(e)) {
                 val err = t - e.time
                 if (kotlin.math.abs(err) < kotlin.math.abs(best)) best = err
             }
@@ -264,22 +299,29 @@ class SongPlayer : Sequencer {
         val kind = e.status and 0xF0
         val isOn = kind == 0x90 && e.d2 > 0
         val isOff = kind == 0x80 || (kind == 0x90 && e.d2 == 0)
-        if (e.part == userPart) {
-            if (isOn) { guideNotes[e.d1] = true; if (waitingFor == null) refreshGuide() }
-            else if (isOff) { guideNotes[e.d1] = false; if (waitingFor == null) refreshGuide() }
-            if (isOn || isOff) return
+        if ((isOn || isOff) && isUser(e)) {
+            val n = tp(e)
+            if (isOn) guideNotes[n] = true else guideNotes[n] = false
+            if (waitingFor == null) refreshGuide()
+            return
         }
-        if (isOn) {
-            if (!audible(e.part)) return
-            sounding[e.part][e.d1] = true
-        } else if (isOff) {
-            sounding[e.part][e.d1] = false
+        if (isOn || isOff) {
+            val n = tp(e)
+            if (isOn) {
+                if (!audible(e.part)) return
+                sounding[e.part][n] = true
+            } else {
+                if (!sounding[e.part][n]) return
+                sounding[e.part][n] = false
+            }
+            synth.handle(e.status, n, e.d2)
+            return
         }
         synth.handle(e.status, e.d1, e.d2)
     }
 
     private fun audible(part: Int): Boolean {
-        if (part == userPart) return false
+        if (hands.isFullyUser(part)) return false
         if (muted.getOrElse(part) { false }) return false
         if (soloed.any { it }) return soloed.getOrElse(part) { false }
         return true
@@ -369,12 +411,13 @@ class SongPlayer : Sequencer {
         val end = maxOf(t, recStart + (played.lastOrNull()?.time ?: 0.0))
         val tracks = ArrayList<MidiWriter.Track>()
         tracks.add(MidiWriter.Track("Bermet", 0, 0, played))
-        val others = s.parts.filter { it.index != userPart && it.noteCount > 0 && audible(it.index) }
+        val others = s.parts.filter { it.noteCount > 0 && audible(it.index) }
         var ch = 1
         for (p in others) {
             val channel = if (p.isDrums) 9 else { if (ch == 9) ch++; ch++.coerceAtMost(15) }
             val evs = s.events.filter { it.part == p.index && it.time >= recStart && it.time <= end && (it.status and 0xF0) != 0xC0 }
-                .map { MidiWriter.Event(it.time - recStart, it.status, it.d1, it.d2) }
+                .filter { val k = it.status and 0xF0; !((k == 0x90 || k == 0x80) && isUser(it)) }
+                .map { val k = it.status and 0xF0; MidiWriter.Event(it.time - recStart, it.status, if (k == 0x90 || k == 0x80) tp(it) else it.d1, it.d2) }
             if (evs.isNotEmpty()) tracks.add(MidiWriter.Track(p.name.ifBlank { "Piste ${p.index + 1}" }, channel, p.program, evs))
         }
         val bytes = MidiWriter.write(tracks, s.name)

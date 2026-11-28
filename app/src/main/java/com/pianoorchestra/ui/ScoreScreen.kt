@@ -79,6 +79,7 @@ fun ScoreView(app: App, lang: String, entry: SongLibrary.Entry, onBack: () -> Un
     val trackOfPart = remember { HashMap<Int, Int>() }         // partie -> piste de la partition
     val melodic = remember { mutableStateListOf<Pair<Int, String>>() }
     var userPart by remember { mutableIntStateOf(-1) }
+    var hand by remember { mutableIntStateOf(0) }
     var waitMode by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
@@ -194,8 +195,17 @@ fun ScoreView(app: App, lang: String, entry: SongLibrary.Entry, onBack: () -> Un
                 for ((idx, nm) in melodic) {
                     Chip(nm.ifBlank { "${idx + 1}" }, selected = userPart == idx) {
                         userPart = idx
+                        hand = 0
                         app.player.setUserPart(idx)
                         trackOfPart[idx]?.let { webView?.evaluateJavascript("po.showTracks([$it])", null) }
+                    }
+                }
+                // une main ou les deux (pour le piano) : la tablette joue l'autre
+                val piano = song?.parts?.getOrNull(userPart)?.let { it.program < 8 && !it.isDrums } == true
+                if (piano) {
+                    Spacer(Modifier.width(6.dp))
+                    for ((h, label) in listOf(0 to R.string.hands_both, 1 to R.string.hands_right, 2 to R.string.hands_left)) {
+                        Chip(stringResource(label), selected = hand == h) { hand = h; app.player.setHands(userPart, h) }
                     }
                 }
             }

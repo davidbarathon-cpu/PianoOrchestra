@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
@@ -80,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pianoorchestra.App
+import com.pianoorchestra.band.ChordName
 import com.pianoorchestra.R
 import com.pianoorchestra.library.SongLibrary
 import com.pianoorchestra.player.Part
@@ -297,6 +299,9 @@ private fun PlayerView(app: App, lang: String, song: Song, onBack: () -> Unit, o
 
     val parts = remember(song) { song.parts.filter { it.noteCount > 0 } }
     var userPart by remember(song) { mutableIntStateOf(defaultUserPart(song)) }
+    var hand by remember(song) { mutableIntStateOf(0) }
+    var transpose by remember(song) { mutableIntStateOf(0) }
+    val twoHands = remember(song, userPart) { userPart >= 0 && song.parts.getOrNull(userPart)?.let { it.program < 8 && !it.isDrums } == true }
     val muted = remember(song) { mutableStateListOf(*Array(song.parts.size) { false }) }
     val solo = remember(song) { mutableStateListOf(*Array(song.parts.size) { false }) }
     val volume = remember(song) { mutableStateListOf(*Array(song.parts.size) { 1f }) }
@@ -328,7 +333,7 @@ private fun PlayerView(app: App, lang: String, song: Song, onBack: () -> Unit, o
                 Spacer(Modifier.width(8.dp))
             }
         }
-        if (falling) FallingView(app, lang, song, userPart, state, Modifier.weight(1f).fillMaxWidth()) { falling = false }
+        if (falling) FallingView(app, lang, song, userPart, state, Modifier.weight(1f).fillMaxWidth(), hand, transpose) { falling = false }
         else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
             val wide = maxWidth > 760.dp
             val controls: @Composable (Modifier) -> Unit = { m ->
@@ -373,8 +378,8 @@ private fun PlayerView(app: App, lang: String, song: Song, onBack: () -> Unit, o
                                 // l'accord du moment, en grand, et le suivant
                                 if (chordNow != null) {
                                     Column(horizontalAlignment = Alignment.End) {
-                                        Text(MusicText.chord(chordNow.name, lang), color = Po.Gold, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-                                        if (chordNext != null) Text("→ " + MusicText.chord(chordNext.name, lang), color = Po.Muted, fontSize = 18.sp)
+                                        Text(MusicText.chord(ChordName.transpose(chordNow.name, transpose), lang), color = Po.Gold, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                                        if (chordNext != null) Text("→ " + MusicText.chord(ChordName.transpose(chordNext.name, transpose), lang), color = Po.Muted, fontSize = 18.sp)
                                     }
                                 }
                             }
@@ -413,6 +418,22 @@ private fun PlayerView(app: App, lang: String, song: Song, onBack: () -> Unit, o
                                 onValueChangeFinished = { tempoDrag = null },
                                 colors = SliderDefaults.colors(thumbColor = Po.Gold, activeTrackColor = Po.Gold, inactiveTrackColor = Po.Stroke)
                             )
+                            // transposer : plus haut ou plus bas, l'orchestre et le guide suivent
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(stringResource(R.string.transpose), color = Po.Text, fontSize = 18.sp)
+                                    Text(if (transpose == 0) stringResource(R.string.transpose_none)
+                                        else stringResource(R.string.transpose_value, (if (transpose > 0) "+" else "") + transpose),
+                                        color = if (transpose == 0) Po.Muted else Po.Gold, fontSize = 14.sp)
+                                }
+                                for ((d, icon) in listOf(-1 to Icons.Rounded.Remove, 1 to Icons.Rounded.Add)) {
+                                    Box(
+                                        Modifier.padding(start = 8.dp).size(46.dp).clip(CircleShape).background(Po.CardHigh)
+                                            .clickable(enabled = transpose + d in -6..6) { transpose += d; app.player.setTranspose(transpose) },
+                                        contentAlignment = Alignment.Center
+                                    ) { Icon(icon, null, tint = if (transpose + d in -6..6) Po.Text else Po.Muted) }
+                                }
+                            }
                             SwitchRow(stringResource(R.string.countin), null, countIn) { countIn = it; app.player.countIn = it }
                             SwitchRow(stringResource(R.string.wait_mode), stringResource(R.string.wait_mode_sub), waitMode || state.following) { waitMode = it; app.player.setWaitMode(it); if (!it) app.player.setFollow(false) }
                             SwitchRow(stringResource(R.string.follow), stringResource(R.string.follow_sub), state.following) { app.player.setFollow(it); if (it) waitMode = true }
@@ -446,13 +467,23 @@ private fun PlayerView(app: App, lang: String, song: Song, onBack: () -> Unit, o
                             SectionTitle(stringResource(R.string.my_part))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Chip(stringResource(R.string.my_part_none), selected = userPart == -1) {
-                                    userPart = -1; app.player.setUserPart(-1)
+                                    userPart = -1; hand = 0; app.player.setHands(-1, 0)
                                 }
                                 for (p in parts.filter { !it.isDrums }) {
                                     Chip(partLabel(p), selected = userPart == p.index) {
-                                        userPart = p.index; app.player.setUserPart(p.index)
+                                        userPart = p.index; hand = 0; app.player.setHands(p.index, 0)
                                     }
                                 }
+                            }
+                            // une main ou les deux : la tablette joue l'autre
+                            if (twoHands) {
+                                Text(stringResource(R.string.hands), color = Po.Text, fontSize = 18.sp, modifier = Modifier.padding(top = 4.dp))
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for ((h, label) in listOf(0 to R.string.hands_both, 1 to R.string.hands_right, 2 to R.string.hands_left)) {
+                                        Chip(stringResource(label), selected = hand == h) { hand = h; app.player.setHands(userPart, h) }
+                                    }
+                                }
+                                if (hand != 0) Text(stringResource(R.string.hands_hint), color = Po.Muted, fontSize = 15.sp)
                             }
                             if (userPart >= 0) Text(stringResource(R.string.my_part_hint), color = Po.Muted, fontSize = 15.sp)
                         }

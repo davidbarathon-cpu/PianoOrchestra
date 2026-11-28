@@ -68,21 +68,24 @@ private class FallingNote(val start: Double, val end: Double, val pitch: Int, va
  * Les colonnes sont exactement celles du clavier dessous (88 touches, toute la largeur).
  */
 @Composable
-fun FallingView(app: App, lang: String, song: Song, userPart: Int, state: SongPlayer.State, modifier: Modifier, onClose: () -> Unit) {
+fun FallingView(app: App, lang: String, song: Song, userPart: Int, state: SongPlayer.State, modifier: Modifier,
+                hand: Int = 0, transpose: Int = 0, onClose: () -> Unit) {
     val names = stringArrayResource(R.array.note_names)
-    val notes = remember(song, userPart) {
+    val notes = remember(song, userPart, hand, transpose) {
+        val hands = com.pianoorchestra.player.Hands.of(song, userPart, hand)
         val open = HashMap<Long, Double>()
         val out = ArrayList<FallingNote>()
         for (e in song.events) {
             val p = song.parts.getOrNull(e.part) ?: continue
-            if (p.isDrums || e.d1 !in LOW..HIGH) continue
+            val pitch = e.d1 + transpose
+            if (p.isDrums || pitch !in LOW..HIGH) continue
             val kind = e.status and 0xF0
             val key = e.part.toLong() * 256 + e.d1
             if (kind == 0x90 && e.d2 > 0) {
-                open[key]?.let { s -> out.add(FallingNote(s, e.time, e.d1, e.part == userPart)) }
+                open[key]?.let { s -> out.add(FallingNote(s, e.time, pitch, hands.isUser(e.part, e.d1, s))) }
                 open[key] = e.time
             } else if (kind == 0x80 || kind == 0x90) {
-                open.remove(key)?.let { s -> out.add(FallingNote(s, maxOf(e.time, s + 0.06), e.d1, e.part == userPart)) }
+                open.remove(key)?.let { s -> out.add(FallingNote(s, maxOf(e.time, s + 0.06), pitch, hands.isUser(e.part, e.d1, s))) }
             }
         }
         out.sortedBy { it.start }

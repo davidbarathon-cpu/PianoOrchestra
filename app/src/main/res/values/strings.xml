@@ -299,4 +299,13 @@
     <string name="settings_ai_model_best">Meilleur</string>
     <string name="settings_ai_model_fast">Rapide</string>
     <string name="settings_ai_clear">Effacer la clé</string>
+    <!-- une main, transposition -->
+    <string name="hands">Les mains</string>
+    <string name="hands_both">Les deux mains</string>
+    <string name="hands_right">Main droite</string>
+    <string name="hands_left">Main gauche</string>
+    <string name="hands_hint">La tablette joue l’autre main au piano. Les touches à jouer s’allument en doré.</string>
+    <string name="transpose">Tonalité</string>
+    <string name="transpose_none">Tonalité d’origine</string>
+    <string name="transpose_value">%1$s demi-ton(s)</string>
 </resources>

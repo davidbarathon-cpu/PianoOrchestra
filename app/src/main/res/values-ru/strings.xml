@@ -292,4 +292,13 @@
     <string name="settings_ai_model_best">Лучше</string>
     <string name="settings_ai_model_fast">Быстрее</string>
     <string name="settings_ai_clear">Удалить ключ</string>
+    <!-- одна рука, транспонирование -->
+    <string name="hands">Руки</string>
+    <string name="hands_both">Обе руки</string>
+    <string name="hands_right">Правая рука</string>
+    <string name="hands_left">Левая рука</string>
+    <string name="hands_hint">Планшет играет другую руку на фортепиано. Нужные клавиши светятся золотым.</string>
+    <string name="transpose">Тональность</string>
+    <string name="transpose_none">Исходная тональность</string>
+    <string name="transpose_value">%1$s полутон(а)</string>
 </resources>
