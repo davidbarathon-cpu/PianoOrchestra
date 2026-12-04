@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
         app.demoLearn = intent.getBooleanExtra("po_learn", false)
         intent.getStringExtra("po_code")?.let { app.prefs.exchangeCode = it }          // captures : code connu
         val demoCarnet = intent.getIntExtra("po_carnet", -1).takeIf { it >= 0 }
+            ?.let { i -> app.library.carnets().getOrNull(i)?.id }
         // captures : ouvrir un morceau ou une leçon par son identifiant, des progrès et un bilan d'exemple
         val demoOpen = intent.getStringExtra("po_open")
         if (intent.getBooleanExtra("po_progress", false)) seedDemoProgress(app)
@@ -74,7 +75,6 @@ class MainActivity : ComponentActivity() {
             app.library.scoreOf(base, app.library.load(base, app.prefs.lang), app.prefs.lang, cacheDir)
         }
         app.demoReport = intent.getBooleanExtra("po_report", false)
-            ?.let { i -> app.library.carnets().getOrNull(i)?.id }
         // captures : un accord tenu sur le clavier à l'écran pour montrer le jeu libre
         intent.getStringExtra("po_chord")?.let { c ->
             val notes = c.split(',').mapNotNull { it.trim().toIntOrNull() }
