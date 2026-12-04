@@ -122,8 +122,7 @@ class SongLibrary(private val context: Context) {
         var f = File(dir, "$name.mid")
         var k = 2
         while (f.exists()) { f = File(dir, "$name ($k).mid"); k++ }
-        f.writeBytes(data)
-        lastImported = f
+        f.writeBytes(bytes)
         return f.nameWithoutExtension
     }
 
@@ -138,10 +137,10 @@ class SongLibrary(private val context: Context) {
             .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
-    /** Copie un fichier MIDI choisi par l'utilisatrice dans la bibliothèque. Renvoie son titre, ou null. */
     /** Le dernier fichier importé (pour l'ouvrir tout de suite). */
     @Volatile var lastImported: File? = null
 
+    /** Copie un fichier (MIDI, MusicXML, Guitar Pro, PDF) choisi ou reçu dans la bibliothèque. Renvoie son titre, ou null. */
     fun import(uri: Uri): String? {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
         val display = displayName(uri) ?: "morceau"
