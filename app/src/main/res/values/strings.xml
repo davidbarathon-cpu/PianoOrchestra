@@ -410,8 +410,10 @@
     <string name="review_line">Mesures %1$d–%2$d · raté %3$d fois</string>
     <string name="review_dismiss">C’est acquis</string>
     <string name="lessons_title">Cours</string>
-    <string name="lessons_sub">Des leçons courtes, de la première note à l’improvisation. La tablette t’accompagne et t’attend.</string>
+    <string name="lessons_sub">Débuter : de la première note à l’improvisation. Se perfectionner : technique, harmonie, styles, lecture, répertoire. La tablette accompagne et attend.</string>
     <string name="lessons_streak">%d jours d’affilée</string>
     <string name="lessons_today">%d min aujourd’hui</string>
     <string name="lesson_next">Leçon suivante : %s</string>
+    <string name="lessons_advanced">Se perfectionner</string>
+    <string name="lessons_basics">Débuter</string>
 </resources>

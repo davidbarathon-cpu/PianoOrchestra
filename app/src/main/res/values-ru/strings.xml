@@ -403,8 +403,10 @@
     <string name="review_line">Такты %1$d–%2$d · ошибок %3$d раз</string>
     <string name="review_dismiss">Выучено</string>
     <string name="lessons_title">Уроки</string>
-    <string name="lessons_sub">Короткие уроки — от первой ноты до импровизации. Планшет аккомпанирует и ждёт тебя.</string>
+    <string name="lessons_sub">Начать с нуля: от первой ноты до импровизации. Совершенствоваться: техника, гармония, стили, чтение, репертуар. Планшет аккомпанирует и ждёт.</string>
     <string name="lessons_streak">%d дн. подряд</string>
     <string name="lessons_today">%d мин сегодня</string>
     <string name="lesson_next">Следующий урок: %s</string>
+    <string name="lessons_advanced">Совершенствоваться</string>
+    <string name="lessons_basics">Начать с нуля</string>
 </resources>

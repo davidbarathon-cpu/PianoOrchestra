@@ -25,7 +25,14 @@ object Lessons {
         /** Un air joué par la flûte de la tablette (quand Bermet joue la main gauche ou les accords). */
         val flute: String? = null,
         val beatsPerBar: Int = 4,
+        /** La partie écrite par programme (gammes, arpèges, Bach…) : une liste de voix ; remplace [piano]. */
+        val gen: (() -> List<List<Note>>)? = null,
+        /** Tout transposer de tant de demi-tons (la même leçon dans un autre ton). */
+        val transpose: Int = 0,
     ) {
+        /** Les voix de la partie de Bermet. */
+        fun voices(): List<List<Note>> = gen?.invoke() ?: piano.map { parse(it) }
+        val advanced: Boolean get() = chapter >= 6
         fun title(lang: String) = if (lang == "ru") titleRu else titleFr
         fun text(lang: String) = if (lang == "ru") textRu else textFr
         val entryId: String get() = "lesson:$id"
@@ -41,6 +48,12 @@ object Lessons {
         Chapter(3, "Les accords", "Аккорды"),
         Chapter(4, "Gammes et rythme", "Гаммы и ритм"),
         Chapter(5, "Improviser", "Импровизация"),
+        Chapter(6, "Technique", "Техника"),
+        Chapter(7, "Harmonie et voicings", "Гармония и голосоведение"),
+        Chapter(8, "Styles d’accompagnement", "Стили аккомпанемента"),
+        Chapter(9, "Rythme et lecture", "Ритм и чтение с листа"),
+        Chapter(10, "Improviser plus loin", "Импровизация: дальше"),
+        Chapter(11, "Répertoire", "Репертуар"),
     )
 
     private const val AU_CLAIR = "C4:1 C4:1 C4:1 D4:1 E4:2 D4:2 C4:1 E4:1 D4:1 D4:1 C4:4 " +
@@ -49,7 +62,7 @@ object Lessons {
     private const val ODE = "E4:1 E4:1 F4:1 G4:1 G4:1 F4:1 E4:1 D4:1 C4:1 C4:1 D4:1 E4:1 E4:1.5 D4:0.5 D4:2 " +
         "E4:1 E4:1 F4:1 G4:1 G4:1 F4:1 E4:1 D4:1 C4:1 C4:1 D4:1 E4:1 D4:1.5 C4:0.5 C4:2"
 
-    val all = listOf(
+    private val basics = listOf(
         Lesson("L01", 1, "Trouver le do", "Найти «до»",
             "Le do est la touche blanche juste à gauche des deux touches noires. Prends celui du milieu du clavier, avec le pouce de la main droite (doigt 1), et joue-le à chaque fois que la tablette t’attend.",
             "«До» — белая клавиша слева от двух чёрных. Возьми «до» в середине клавиатуры большим пальцем правой руки (1-й палец) и играй его каждый раз, когда планшет тебя ждёт.",
@@ -134,24 +147,28 @@ object Lessons {
             "Am:4 F:4 C:4 G:4 Am:4 F:4 C:4 G:4 Am:4 F:4 C:4 G:2 Am:2", drums = true),
     )
 
+    val all: List<Lesson> by lazy { basics + AdvancedLessons.list }
+
     fun byId(id: String): Lesson? = all.firstOrNull { it.id == id || it.entryId == id }
 
     // --- écriture du fichier MIDI
 
     class Note(val beat: Double, val len: Double, val pitch: Int)
 
-    /** « C4:1 D#4:0.5 R:2 C4+E4+G4:2 » : hauteur(s) et durée en temps ; R pour un silence. */
-    fun parse(text: String): List<Note> {
+    /** « C4:1 D#4:1/3 R:2 C4+E4+G4:2 » : hauteur(s) et durée en temps (fractions permises) ; R pour un silence. */
+    fun parse(text: String, from: Double = 0.0): List<Note> {
         val out = ArrayList<Note>()
-        var beat = 0.0
+        var beat = from
         for (tok in text.trim().split(Regex("\\s+"))) {
             if (tok.isEmpty()) continue
-            val (p, d) = tok.split(':').let { it[0] to (it.getOrNull(1)?.toDouble() ?: 1.0) }
+            val (p, d) = tok.split(':').let { it[0] to dur(it.getOrNull(1) ?: "1") }
             if (!p.equals("R", true)) for (n in p.split('+')) out.add(Note(beat, d, pitch(n)))
             beat += d
         }
         return out
     }
+
+    fun dur(t: String): Double = if ('/' in t) t.substringBefore('/').toDouble() / t.substringAfter('/').toDouble() else t.toDouble()
 
     fun pitch(name: String): Int {
         val base = when (name[0].uppercaseChar()) { 'C' -> 0; 'D' -> 2; 'E' -> 4; 'F' -> 5; 'G' -> 7; 'A' -> 9; 'B' -> 11; else -> error(name) }
@@ -162,18 +179,35 @@ object Lessons {
         return (octave + 1) * 12 + base + alter
     }
 
-    /** Une racine d'accord (« Am », « F# », « D#m ») : sa note (0-11) et s'il est mineur. */
-    private fun chordTones(name: String): Pair<Int, Boolean> =
-        (pitch(name.removeSuffix("m") + "0") % 12) to name.endsWith("m")
+    /** Un accord (« Am », « G7 », « Cmaj7 », « F#m7 », « Bdim ») : sa note (0-11) et ses intervalles ; « - » : pas d'accord. */
+    fun chord(name: String): Pair<Int, List<Int>>? {
+        if (name == "-") return null
+        var i = 1
+        if (i < name.length && (name[i] == '#' || name[i] == 'b')) i++
+        val root = pitch(name.substring(0, i) + "0") % 12
+        val iv = when (name.substring(i)) {
+            "" -> listOf(0, 4, 7)
+            "m" -> listOf(0, 3, 7)
+            "7" -> listOf(0, 4, 7, 10)
+            "m7" -> listOf(0, 3, 7, 10)
+            "maj7" -> listOf(0, 4, 7, 11)
+            "dim" -> listOf(0, 3, 6)
+            "m7b5" -> listOf(0, 3, 6, 10)
+            "sus4" -> listOf(0, 5, 7)
+            else -> error("accord $name")
+        }
+        return root to iv
+    }
 
     fun midi(l: Lesson): ByteArray {
         val spb = 60.0 / l.bpm
+        val tr = l.transpose
         fun on(beat: Double) = beat * spb
         val tracks = ArrayList<MidiWriter.Track>()
         val piano = ArrayList<MidiWriter.Event>()
-        for (voice in l.piano) for (n in parse(voice)) {
-            piano.add(MidiWriter.Event(on(n.beat), 0x90, n.pitch, 84))
-            piano.add(MidiWriter.Event(on(n.beat + n.len) - 0.02, 0x80, n.pitch, 0))
+        for (voice in l.voices()) for (n in voice) {
+            piano.add(MidiWriter.Event(on(n.beat), 0x90, n.pitch + tr, 84))
+            piano.add(MidiWriter.Event(on(n.beat + n.len) - 0.02, 0x80, n.pitch + tr, 0))
         }
         tracks.add(MidiWriter.Track("Piano", 0, 0, piano))
 
@@ -182,36 +216,40 @@ object Lessons {
         val bass = ArrayList<MidiWriter.Event>()
         var beat = 0.0
         for (tok in l.chords.trim().split(Regex("\\s+"))) {
-            val (nm, d) = tok.split(':').let { it[0] to it[1].toDouble() }
-            val (root, minor) = chordTones(nm)
-            val r = 48 + root
-            val voicing = listOf(r, r + (if (minor) 3 else 4), r + 7).map { if (it > 57) it - 12 else it }.map { it + 12 }
-            for (p in voicing) {
-                pad.add(MidiWriter.Event(on(beat), 0x90, p, 46))
-                pad.add(MidiWriter.Event(on(beat + d) - 0.03, 0x80, p, 0))
-            }
-            var b = 0.0
-            while (b < d - 1e-6) {
-                val bp = 36 + root
-                bass.add(MidiWriter.Event(on(beat + b), 0x90, bp, 78))
-                bass.add(MidiWriter.Event(on(beat + b + minOf(2.0, d - b)) - 0.05, 0x80, bp, 0))
-                b += 2.0
+            val (nm, d) = tok.split(':').let { it[0] to dur(it[1]) }
+            val c = chord(nm)
+            if (c != null) {
+                val root = (c.first + tr + 120) % 12
+                val r = 48 + root
+                val voicing = c.second.map { r + it }.map { if (it > 59) it - 12 else it }.map { it + 12 }.distinct()
+                for (p in voicing) {
+                    pad.add(MidiWriter.Event(on(beat), 0x90, p, 44))
+                    pad.add(MidiWriter.Event(on(beat + d) - 0.03, 0x80, p, 0))
+                }
+                var b = 0.0
+                while (b < d - 1e-6) {
+                    val bp = 36 + root
+                    bass.add(MidiWriter.Event(on(beat + b), 0x90, bp, 78))
+                    bass.add(MidiWriter.Event(on(beat + b + minOf(2.0, d - b)) - 0.05, 0x80, bp, 0))
+                    b += 2.0
+                }
             }
             beat += d
         }
         val total = beat
-        tracks.add(MidiWriter.Track("Cordes", 1, 48, pad))
-        if (l.bass) tracks.add(MidiWriter.Track("Basse", 2, 32, bass))
+        if (pad.isNotEmpty()) tracks.add(MidiWriter.Track("Cordes", 1, 48, pad))
+        if (l.bass && bass.isNotEmpty()) tracks.add(MidiWriter.Track("Basse", 2, 32, bass))
         l.flute?.let { f ->
-            val fl = parse(f).flatMap { n ->
-                listOf(MidiWriter.Event(on(n.beat), 0x90, n.pitch, 70), MidiWriter.Event(on(n.beat + n.len) - 0.04, 0x80, n.pitch, 0))
-            }
-            // l'air se répète tant que dure la leçon
-            val len = parse(f).maxOf { it.beat + it.len }
+            val notes = parse(f)
+            val len = notes.maxOf { it.beat + it.len }
             val rep = ArrayList<MidiWriter.Event>()
             var start = 0.0
+            // l'air se répète tant que dure la leçon
             while (start < total - 1e-6) {
-                for (e in fl) if (e.time + on(start) < on(total)) rep.add(MidiWriter.Event(e.time + on(start), e.status, e.d1, e.d2))
+                for (n in notes) if (start + n.beat < total - 1e-6) {
+                    rep.add(MidiWriter.Event(on(start + n.beat), 0x90, n.pitch + tr, 70))
+                    rep.add(MidiWriter.Event(on(start + n.beat + n.len) - 0.04, 0x80, n.pitch + tr, 0))
+                }
                 start += len
             }
             tracks.add(MidiWriter.Track("Flûte", 3, 73, rep))
@@ -221,10 +259,10 @@ object Lessons {
             var b = 0.0
             while (b < total - 1e-6) {
                 val inBar = (b % l.beatsPerBar).toInt()
-                if (inBar == 0 || inBar == 2) dr.add(MidiWriter.Event(on(b), 0x99, 36, 70))
-                if (inBar == 1 || inBar == 3) dr.add(MidiWriter.Event(on(b), 0x99, 38, 50))
-                dr.add(MidiWriter.Event(on(b), 0x99, 42, 40))
-                dr.add(MidiWriter.Event(on(b + 0.5), 0x99, 42, 28))
+                if (inBar == 0 || (l.beatsPerBar == 4 && inBar == 2)) dr.add(MidiWriter.Event(on(b), 0x99, 36, 66))
+                if (l.beatsPerBar == 4 && (inBar == 1 || inBar == 3)) dr.add(MidiWriter.Event(on(b), 0x99, 38, 46))
+                dr.add(MidiWriter.Event(on(b), 0x99, 42, 38))
+                dr.add(MidiWriter.Event(on(b + 0.5), 0x99, 42, 26))
                 b += 1.0
             }
             val offs = dr.map { MidiWriter.Event(it.time + 0.05, 0x89, it.d1, 0) }

@@ -40,6 +40,10 @@ class Prefs(context: Context) {
     var decor: String
         get() = sp.getString("decor", "laque") ?: "laque"
         set(v) { sp.edit().putString("decor", v).apply() }
+    /** Les cours affichés : 0 débuter, 1 se perfectionner (par défaut : elle joue déjà bien). */
+    var lessonsLevel: Int
+        get() = sp.getInt("lessons_level", 1)
+        set(v) { sp.edit().putInt("lessons_level", v).apply() }
     /** Le dernier morceau ouvert, pour « Reprendre » sur l'accueil. */
     var lastSong: String?
         get() = sp.getString("last_song", null)

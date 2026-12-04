@@ -8,14 +8,17 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 class LessonsTest {
     @Test fun chaqueLeconTombeJuste() {
-        assertEquals(16, Lessons.all.size)
+        assertTrue(Lessons.all.size >= 40)
+        assertEquals(Lessons.all.size, Lessons.all.map { it.id }.toSet().size)
         for (l in Lessons.all) {
-            val chords = l.chords.trim().split(Regex("\\s+")).sumOf { it.split(':')[1].toDouble() }
-            for (v in l.piano) {
-                val notes = Lessons.parse(v)
-                val len = notes.maxOf { it.beat + it.len }
-                assertEquals("${l.id} : la partie et les accords ont la même longueur", chords, len, 1e-6)
-                assertEquals("${l.id} : mesures entières", 0.0, len % l.beatsPerBar, 1e-6)
+            val chords = l.chords.trim().split(Regex("\\s+")).sumOf { Lessons.dur(it.split(':')[1]) }
+            val voices = l.voices()
+            val len = voices.maxOf { v -> v.maxOf { it.beat + it.len } }
+            assertEquals("${l.id} : la partie et les accords ont la même longueur", chords, len, 1e-6)
+            assertEquals("${l.id} : mesures entières", 0.0, len % l.beatsPerBar, 1e-6)
+            for (notes in voices) {
+                assertTrue("${l.id} : rien ne dépasse", notes.all { it.beat + it.len <= len + 1e-6 })
+                assertTrue("${l.id} : notes jouables", notes.all { it.pitch in 21..108 && it.len > 0 })
             }
             val song = Song.parse(Lessons.midi(l), l.titleFr)
             val piano = song.parts.first { it.name == "Piano" }
@@ -82,10 +85,10 @@ class LessonsTest {
                     when (c.tagName) {
                         "note" -> if (c.getElementsByTagName("chord").length == 0)
                             sum += c.getElementsByTagName("duration").item(0).textContent.toInt()
-                        "backup" -> { best = maxOf(best, sum); assertEquals("${l.id} mesure", 16, sum); sum = 0 }
+                        "backup" -> { best = maxOf(best, sum); assertEquals("${l.id} mesure", l.beatsPerBar * 4, sum); sum = 0 }
                     }
                 }
-                assertEquals("${l.id} mesure ${i + 1}", 16, sum)
+                assertEquals("${l.id} mesure ${i + 1}", l.beatsPerBar * 4, sum)
             }
         }
     }

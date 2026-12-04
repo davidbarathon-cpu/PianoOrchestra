@@ -50,6 +50,7 @@ import com.pianoorchestra.learn.Lessons
 @Composable
 fun LessonsScreen(app: App, lang: String, onBack: () -> Unit, onOpen: (String) -> Unit) {
     var ver by remember { mutableIntStateOf(0) }
+    var level by remember { mutableIntStateOf(app.prefs.lessonsLevel) }
     val progress = app.progress
     fun open(id: String, practice: Practice) { app.pendingPractice = practice; onOpen(id) }
 
@@ -70,18 +71,26 @@ fun LessonsScreen(app: App, lang: String, onBack: () -> Unit, onOpen: (String) -
                     StatPill(Icons.Rounded.Timer, stringResource(R.string.lessons_today, progress.minutesToday()))
                 }
             }
+            // débuter (chapitres 1 à 5) ou se perfectionner (6 à 11)
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((lv, label) in listOf(1 to R.string.lessons_advanced, 0 to R.string.lessons_basics)) {
+                        Chip(stringResource(label), selected = level == lv) { level = lv; app.prefs.lessonsLevel = lv }
+                    }
+                }
+            }
             val review = ver.let { progress.toReview().take(3) }
             if (review.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                 ReviewList(app, lang, review,
                     onOpen = { id, pt -> open(id, Practice(id, pt.start, pt.end, tempo = 0.7, wait = true)) },
                     onDismiss = { id, pt -> progress.dismiss(id, pt); ver++ })
             }
-            for (ch in Lessons.chapters) {
+            for (ch in Lessons.chapters.filter { (it.number >= 6) == (level == 1) }) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     SectionTitle("${ch.number}. ${ch.title(lang)}", Modifier.padding(top = 10.dp))
                 }
                 items(Lessons.all.filter { it.chapter == ch.number }, key = { it.id }) { l ->
-                    LessonCard(Lessons.all.indexOf(l) + 1, l.title(lang), l.text(lang), progress.stars(l.entryId), progress.played(l.entryId)) {
+                    LessonCard(Lessons.all.filter { it.advanced == l.advanced }.indexOf(l) + 1, l.title(lang), l.text(lang), progress.stars(l.entryId), progress.played(l.entryId)) {
                         open(l.entryId, Practice(l.entryId, tempo = 1.0, wait = true))
                     }
                 }
