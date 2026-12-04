@@ -66,6 +66,12 @@ fun TracksPanel(
     showVolume: Boolean, position: Double, playing: Boolean, modifier: Modifier = Modifier, panel: Boolean = true,
 ) {
     val activity = remember(song) { TrackActivity(song) }
+    // un piano sur deux pistes (main droite, main gauche) : elle joue les deux
+    val mine = remember(song, userPart) {
+        if (userPart < 0) emptySet() else com.pianoorchestra.player.Hands.of(song, userPart, 0).let { h ->
+            if (h.twoTracks) setOf(h.rightPart, h.leftPart) else setOf(userPart)
+        }
+    }
     val content: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -81,20 +87,20 @@ fun TracksPanel(
             val anySolo = solo.any { it }
             parts.forEachIndexed { k, p ->
                 if (p.index !in muted.indices) return@forEachIndexed
-                val heard = p.index != userPart && !muted[p.index] && (!anySolo || solo[p.index])
+                val heard = p.index !in mine && !muted[p.index] && (!anySolo || solo[p.index])
                 MixerRow(
                     number = k + 1,
                     label = trackTitle(p),
                     sub = trackSub(p),
                     active = playing && activity.isActive(p.index, position),
                     heard = heard,
-                    isUser = p.index == userPart,
+                    isUser = p.index in mine,
                     canPlay = !p.isDrums && p.name != Simplify.REST_NAME,
                     muted = muted[p.index],
                     solo = solo[p.index],
                     volume = volume[p.index],
                     showVolume = showVolume,
-                    onPlay = { onUserPart(if (userPart == p.index) -1 else p.index) },
+                    onPlay = { onUserPart(if (p.index in mine) -1 else p.index) },
                     onMute = { muted[p.index] = it; app.player.setMuted(p.index, it) },
                     onSolo = { solo[p.index] = it; app.player.setSolo(p.index, it) },
                     onVolume = { volume[p.index] = it; app.player.setVolume(p.index, it) },

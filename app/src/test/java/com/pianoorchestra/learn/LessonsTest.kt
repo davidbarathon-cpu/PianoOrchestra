@@ -21,9 +21,11 @@ class LessonsTest {
                 assertTrue("${l.id} : notes jouables", notes.all { it.pitch in 21..108 && it.len > 0 })
             }
             val song = Song.parse(Lessons.midi(l), l.titleFr)
-            val piano = song.parts.first { it.name == "Piano" }
+            val piano = song.parts.filter { it.name.startsWith("Piano") }.maxBy { it.noteCount }
             assertTrue(l.id, piano.noteCount >= 8)
-            assertTrue(song.parts.filter { it.index != piano.index }.all { it.program >= 8 || it.isDrums })
+            assertTrue(song.parts.filter { !it.name.startsWith("Piano") }.all { it.program >= 8 || it.isDrums })
+            // deux mains : deux pistes reconnues comme les deux mains d'un même piano
+            if (l.voices().size >= 2) assertTrue(l.id, com.pianoorchestra.player.Hands.of(song, piano.index, 0).twoTracks)
             assertTrue(l.textRu.isNotBlank() && l.titleRu.isNotBlank())
         }
     }
@@ -37,7 +39,7 @@ class LessonsTest {
             val parts = song.parts.filter { !it.isDrums && it.noteCount > 0 }.map { it.index }
             val xml = ScoreWriter.musicXml(song, f.name, parts)
             val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml.byteInputStream())
-            assertEquals(parts.size, doc.getElementsByTagName("part").length)
+            assertTrue(doc.getElementsByTagName("part").length in 1..parts.size)
             val perBar = song.beatsPerBar * 4
             val measures = doc.getElementsByTagName("measure")
             for (i in 0 until measures.length) {
@@ -55,6 +57,19 @@ class LessonsTest {
                 assertEquals("${f.name} mesure ${i + 1}", perBar, sum)
             }
         }
+    }
+
+    @Test fun bachSurDeuxPortees() {
+        val l = Lessons.byId("A23")!!
+        val song = Song.parse(Lessons.midi(l), l.titleFr)
+        val parts = song.parts.filter { !it.isDrums && it.noteCount > 0 }.map { it.index }
+        val xml = ScoreWriter.musicXml(song, l.titleFr, parts)
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml.byteInputStream())
+        assertEquals(1, doc.getElementsByTagName("part").length)
+        val m1 = xml.substring(xml.indexOf("<measure number=\"1\""), xml.indexOf("<measure number=\"2\""))
+        // do et mi tenus à la main gauche (portée 2), le dessin à la main droite (portée 1)
+        assertTrue(Regex("<step>C</step><octave>4</octave></pitch><duration>8</duration>.{0,80}<staff>2</staff>").containsMatchIn(m1))
+        assertTrue(Regex("<step>G</step><octave>4</octave></pitch><duration>1</duration>.{0,80}<staff>1</staff>").containsMatchIn(m1))
     }
 
     @Test fun notation() {

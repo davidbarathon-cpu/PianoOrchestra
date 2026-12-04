@@ -17,7 +17,7 @@ object ScoreWriter {
         val measureLen = bpb * 4
 
         // les notes de chaque partie, en doubles croches
-        class N(val on: Int, val len: Int, val pitch: Int, val weight: Double)
+        class N(val on: Int, val len: Int, val pitch: Int, val weight: Double, val time: Double)
         val notesOf = HashMap<Int, List<N>>()
         var end16 = 0
         for (pi in partIndexes) {
@@ -31,21 +31,28 @@ object ScoreWriter {
                     val t0 = open[e.d1]?.removeFirstOrNull() ?: continue
                     val on = (song.tickAt(t0) / q).roundToInt()
                     val off = (song.tickAt(e.time) / q).roundToInt()
-                    list.add(N(on, maxOf(1, off - on), e.d1, e.time - t0))
+                    list.add(N(on, maxOf(1, off - on), e.d1, e.time - t0, t0))
                 }
             }
             notesOf[pi] = list
             for (n in list) end16 = maxOf(end16, n.on + n.len)
         }
         val measures = maxOf(1, (end16 + measureLen - 1) / measureLen)
+        // un piano écrit sur deux pistes (main droite, main gauche) : une seule partie à deux portées
+        val leftOf = HashMap<Int, Int>()
+        for (pi in partIndexes) if (song.parts[pi].program < 8 && !song.parts[pi].isDrums) {
+            val h = Hands.of(song, pi, 0)
+            if (h.twoTracks && h.rightPart == pi && h.leftPart in partIndexes) leftOf[pi] = h.leftPart
+        }
+        val shown = partIndexes.filter { it !in leftOf.values }
         val fifths = guessKey(notesOf.values.flatten().map { it.pitch to it.weight })
 
         val sb = StringBuilder()
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
         sb.append("<score-partwise version=\"3.1\">\n<work><work-title>").append(esc(title)).append("</work-title></work>\n<part-list>\n")
-        partIndexes.forEachIndexed { k, pi ->
+        shown.forEachIndexed { k, pi ->
             val p = song.parts[pi]
-            val name = p.name.ifBlank { "Partie ${k + 1}" }
+            val name = (if (pi in leftOf) "Piano" else p.name).ifBlank { "Partie ${k + 1}" }
             sb.append("<score-part id=\"P${k + 1}\"><part-name>").append(esc(name)).append("</part-name>")
             sb.append("<score-instrument id=\"P${k + 1}-I1\"><instrument-name>").append(esc(name)).append("</instrument-name></score-instrument>")
             sb.append("<midi-instrument id=\"P${k + 1}-I1\"><midi-channel>${p.channel + 1}</midi-channel><midi-program>${p.program + 1}</midi-program></midi-instrument>")
@@ -53,13 +60,24 @@ object ScoreWriter {
         }
         sb.append("</part-list>\n")
 
-        partIndexes.forEachIndexed { k, pi ->
+        shown.forEachIndexed { k, pi ->
             val p = song.parts[pi]
-            val notes = notesOf[pi] ?: emptyList()
+            val leftNotes = leftOf[pi]?.let { notesOf[it] }
+            val notes = (notesOf[pi] ?: emptyList()) + (leftNotes ?: emptyList())
             val avg = if (notes.isEmpty()) 60.0 else notes.sumOf { it.pitch.toDouble() } / notes.size
-            val twoStaves = p.program < 8 && notes.any { it.pitch >= 60 } && notes.any { it.pitch < 57 }
-            val staves: List<List<N>> = if (twoStaves) listOf(notes.filter { it.pitch >= 60 }, notes.filter { it.pitch < 60 }) else listOf(notes)
-            val voices = staves.map { st -> timeline(st.map { Triple(it.on, it.len, it.pitch) }, measures * measureLen) }
+            val twoStaves = leftNotes != null || (p.program < 8 && notes.any { it.pitch >= 60 } && notes.any { it.pitch < 57 })
+            // les deux mains : la frontière suit la musique (comme pour « une main à la fois »)
+            val hands = if (twoStaves) Hands.of(song, pi, 1) else null
+            fun right(n: N) = if (hands == null || hands.twoTracks) n.pitch >= 60 else hands.isUser(pi, n.pitch, n.time)
+            val staves: List<List<N>> = when {
+                leftNotes != null -> listOf(notesOf[pi] ?: emptyList(), leftNotes)
+                twoStaves -> listOf(notes.filter { right(it) }, notes.filter { !right(it) })
+                else -> listOf(notes)
+            }
+            // deux voix par portée au plus : une note tenue pendant que d'autres bougent part dans la deuxième voix
+            val voices = staves.map { st ->
+                split2(st.map { Triple(it.on, it.len, it.pitch) }).map { v -> timeline(v, measures * measureLen) to v.isNotEmpty() }
+            }
             sb.append("<part id=\"P${k + 1}\">\n")
             for (m in 0 until measures) {
                 sb.append("<measure number=\"${m + 1}\">\n")
@@ -72,9 +90,14 @@ object ScoreWriter {
                     sb.append("</attributes>\n")
                     if (k == 0) sb.append("<direction placement=\"above\"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${song.bpm}</per-minute></metronome></direction-type><sound tempo=\"${song.bpm}\"/></direction>\n")
                 }
-                voices.forEachIndexed { si, items ->
-                    if (si > 0) sb.append("<backup><duration>$measureLen</duration></backup>\n")
-                    writeMeasure(sb, items, m * measureLen, measureLen, if (si == 0) 1 else 5, if (twoStaves) si + 1 else 0, fifths)
+                var first = true
+                voices.forEachIndexed { si, vs ->
+                    vs.forEachIndexed { vi, (items, used) ->
+                        if (vi > 0 && (!used || items.none { it.pitches.isNotEmpty() && it.on < (m + 1) * measureLen && it.on + it.len > m * measureLen })) return@forEachIndexed
+                        if (!first) sb.append("<backup><duration>$measureLen</duration></backup>\n")
+                        first = false
+                        writeMeasure(sb, items, m * measureLen, measureLen, si * 4 + vi + 1, if (twoStaves) si + 1 else 0, fifths)
+                    }
                 }
                 sb.append("</measure>\n")
             }
@@ -82,6 +105,27 @@ object ScoreWriter {
         }
         sb.append("</score-partwise>\n")
         return sb.toString()
+    }
+
+    /** Répartit les notes en deux voix : chaque attaque va dans la première voix libre (sinon la première). */
+    private fun split2(notes: List<Triple<Int, Int, Int>>): List<List<Triple<Int, Int, Int>>> {
+        val v = listOf(ArrayList<Triple<Int, Int, Int>>(), ArrayList())
+        val end = IntArray(2)
+        var groups = 0
+        var second = 0
+        for ((on, group) in notes.groupBy { it.first }.toSortedMap()) {
+            val len = group.minOf { it.second }
+            // un léger chevauchement (legato d'un fichier joué) ne mérite pas une deuxième voix
+            val k = when { end[0] <= on + 1 -> 0; end[1] <= on -> 1; else -> -1 }
+            if (k < 0) second++                    // les deux voix sont prises : un chevauchement de trop
+            val kk = maxOf(k, 0)
+            v[kk].addAll(group)
+            end[kk] = maxOf(if (kk == 0) on else end[kk], on + len)
+            groups++
+        }
+        // un fichier joué « pédale enfoncée » : trop de chevauchements, on reste sur une seule voix
+        if (second * 10 > groups * 2) return listOf(notes, emptyList())
+        return v
     }
 
     /** Une voix sans chevauchement : les accords tiennent jusqu'à l'attaque suivante au plus, des silences entre. */

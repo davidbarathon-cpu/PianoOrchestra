@@ -204,12 +204,15 @@ object Lessons {
         val tr = l.transpose
         fun on(beat: Double) = beat * spb
         val tracks = ArrayList<MidiWriter.Track>()
-        val piano = ArrayList<MidiWriter.Event>()
-        for (voice in l.voices()) for (n in voice) {
-            piano.add(MidiWriter.Event(on(n.beat), 0x90, n.pitch + tr, 84))
-            piano.add(MidiWriter.Event(on(n.beat + n.len) - 0.02, 0x80, n.pitch + tr, 0))
+        // deux mains : deux pistes (« main droite », « main gauche »), que le lecteur et la partition reconnaissent
+        val voices = l.voices()
+        fun events(vs: List<List<Note>>) = vs.flatten().flatMap { n ->
+            listOf(MidiWriter.Event(on(n.beat), 0x90, n.pitch + tr, 84), MidiWriter.Event(on(n.beat + n.len) - 0.02, 0x80, n.pitch + tr, 0))
         }
-        tracks.add(MidiWriter.Track("Piano", 0, 0, piano))
+        if (voices.size >= 2) {
+            tracks.add(MidiWriter.Track("Piano main droite", 0, 0, events(voices.take(1))))
+            tracks.add(MidiWriter.Track("Piano main gauche", 4, 0, events(voices.drop(1))))
+        } else tracks.add(MidiWriter.Track("Piano", 0, 0, events(voices)))
 
         // les accords : cordes tenues, basse sur les temps 1 et 3
         val pad = ArrayList<MidiWriter.Event>()
