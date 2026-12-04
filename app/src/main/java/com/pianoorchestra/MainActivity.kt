@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -84,6 +85,11 @@ class MainActivity : ComponentActivity() {
                 val lang = app.prefs.lang
                 var resumeId by rememberSaveable { mutableStateOf(demoCarnet) }
                 var catalogBack by rememberSaveable { mutableStateOf(Screen.PLAYALONG) }
+                // un fichier reçu d'une autre application (« Ouvrir avec Piano Orchestra ») s'ouvre tout de suite
+                val pending by app.pendingOpen.collectAsState()
+                androidx.compose.runtime.LaunchedEffect(pending) {
+                    pending?.let { id -> resumeId = id; screen = Screen.PLAYALONG; app.pendingOpen.value = null }
+                }
                 Box(Modifier.fillMaxSize().systemBarsPadding()) {
                     BackHandler(enabled = screen != Screen.HOME) { screen = if (screen == Screen.CATALOG) catalogBack else Screen.HOME }
                     when (screen) {
@@ -106,6 +112,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIncomingFile(application as App, intent)
+    }
+
     /** « Ouvrir avec Piano Orchestra » ou « Partager » un fichier MIDI depuis une autre application. */
     private fun handleIncomingFile(app: App, intent: Intent) {
         val uri: Uri? = when (intent.action) {
@@ -120,6 +131,8 @@ class MainActivity : ComponentActivity() {
                 if (name != null) getString(R.string.import_done, name) else getString(R.string.import_failed),
                 Toast.LENGTH_LONG
             ).show()
+            // il s'ouvre aussitôt
+            if (name != null) app.library.lastImported?.let { app.pendingOpen.value = "file:" + it.name }
         }
     }
 }

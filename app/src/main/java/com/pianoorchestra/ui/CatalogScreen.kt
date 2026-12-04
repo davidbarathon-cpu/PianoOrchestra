@@ -27,7 +27,10 @@ import androidx.compose.foundation.lazy.items as rowItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -151,6 +154,28 @@ fun CatalogScreen(app: App, lang: String, onBack: () -> Unit, onOpen: (String) -
         ) {
             rowItems(listOf(0, 1, 2, 3)) { l ->
                 Chip(levelName(l), selected = level == l) { level = l }
+            }
+        }
+        // la musique d'aujourd'hui n'est pas libre de droits : on va la chercher sur les sites de partitions,
+        // on la télécharge, puis « Ouvrir avec Piano Orchestra » la range dans ses morceaux
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp).glass(RoundedCornerShape(22.dp))
+                .padding(horizontal = 18.dp, vertical = 12.dp)
+        ) {
+            Text(stringResource(R.string.web_title), color = Po.Text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.web_hint), color = Po.Muted, fontSize = 13.sp, lineHeight = 17.sp)
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            val q = java.net.URLEncoder.encode(query.trim(), "UTF-8")
+            for ((label, url) in listOf(
+                "MuseScore" to (if (q.isEmpty()) "https://musescore.com/sheetmusic" else "https://musescore.com/sheetmusic?text=$q"),
+                "Ultimate Guitar" to (if (q.isEmpty()) "https://www.ultimate-guitar.com/" else "https://www.ultimate-guitar.com/search.php?search_type=title&value=$q"),
+                "gprotab" to "https://gprotab.net/",
+            )) {
+                GlassPill(label, Icons.AutoMirrored.Rounded.OpenInNew) {
+                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+                }
+                Spacer(Modifier.width(8.dp))
+            }
             }
         }
         // et le genre : baroque, romantique, airs traditionnels, créations…

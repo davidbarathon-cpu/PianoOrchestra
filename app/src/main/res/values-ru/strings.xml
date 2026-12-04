@@ -368,4 +368,6 @@
     <string name="auto_vary">Группа сама меняет игру</string>
     <string name="auto_vary_sub">Каждые 8 тактов — брейк и другой вариант игры (в этом стиле их %1$d).</string>
     <string name="catalog_all_styles">Все жанры</string>
+    <string name="web_title">Современная музыка</string>
+    <string name="web_hint">На этих сайтах скачай ноты (MusicXML, MIDI, Guitar Pro или PDF), затем «Открыть в Piano Orchestra» — они откроются здесь.</string>
 </resources>

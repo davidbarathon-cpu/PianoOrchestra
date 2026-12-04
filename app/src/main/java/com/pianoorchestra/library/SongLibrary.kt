@@ -122,7 +122,8 @@ class SongLibrary(private val context: Context) {
         var f = File(dir, "$name.mid")
         var k = 2
         while (f.exists()) { f = File(dir, "$name ($k).mid"); k++ }
-        f.writeBytes(bytes)
+        f.writeBytes(data)
+        lastImported = f
         return f.nameWithoutExtension
     }
 
@@ -138,10 +139,27 @@ class SongLibrary(private val context: Context) {
     }
 
     /** Copie un fichier MIDI choisi par l'utilisatrice dans la bibliothèque. Renvoie son titre, ou null. */
+    /** Le dernier fichier importé (pour l'ouvrir tout de suite). */
+    @Volatile var lastImported: File? = null
+
     fun import(uri: Uri): String? {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
         val display = displayName(uri) ?: "morceau"
         var ext = display.substringAfterLast('.', "").lowercase()
+        var data = bytes
+        // un MusicXML compressé (.mxl, ou un zip sans extension) : on en sort la partition
+        val zip = bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
+        if (ext == "mxl" || (zip && ext !in setOf("gp", "gpx"))) {
+            val xml = runCatching { Catalog.unzipMxl(bytes) }.getOrNull()
+            // un zip sans partition MusicXML : c'est un Guitar Pro 7/8 (.gp)
+            if (xml != null) { data = xml; ext = "musicxml" } else ext = "gp"
+        } else if (ext !in SCORE_EXT && ext != "pdf" && bytes.size > 5 && String(bytes, 0, 5, Charsets.US_ASCII) == "%PDF-") {
+            ext = "pdf"
+        } else if (ext !in SCORE_EXT && ext != "pdf" && String(bytes, 0, minOf(bytes.size, 400), Charsets.UTF_8).contains("score-partwise")) {
+            ext = "musicxml"
+        } else if (ext !in SCORE_EXT && ext != "pdf" && bytes.size > 4 && String(bytes, 0, 4, Charsets.US_ASCII).let { it == "FICH" || it.startsWith("\u0018FI") }) {
+            ext = "gp5"
+        }
         if (ext !in SCORE_EXT && ext != "pdf") {
             // MIDI : on vérifie qu'il se lit
             try { Song.parse(bytes, "") } catch (_: Exception) { return null }
@@ -151,7 +169,8 @@ class SongLibrary(private val context: Context) {
         var f = File(dir, "$name.$ext")
         var k = 2
         while (f.exists()) { f = File(dir, "$name ($k).$ext"); k++ }
-        f.writeBytes(bytes)
+        f.writeBytes(data)
+        lastImported = f
         return f.nameWithoutExtension
     }
 

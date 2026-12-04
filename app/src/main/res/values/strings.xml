@@ -375,4 +375,6 @@
     <string name="auto_vary">Le groupe varie tout seul</string>
     <string name="auto_vary_sub">Toutes les 8 mesures, un break puis une autre façon de jouer (%1$d dans ce style).</string>
     <string name="catalog_all_styles">Tous les genres</string>
+    <string name="web_title">Musique actuelle</string>
+    <string name="web_hint">Sur ces sites, télécharge la partition (MusicXML, MIDI, Guitar Pro ou PDF), puis « Ouvrir avec Piano Orchestra » : elle s’ouvre ici.</string>
 </resources>

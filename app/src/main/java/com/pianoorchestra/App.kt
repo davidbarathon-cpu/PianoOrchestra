@@ -344,6 +344,9 @@ class App : Application() {
         } else recorder.start()
     }
 
+    /** Un morceau à ouvrir dès que possible (fichier reçu d'une autre application). */
+    val pendingOpen = MutableStateFlow<String?>(null)
+
     /** La dernière idée enregistrée en jeu libre, et celle que le compositeur doit continuer en s'ouvrant. */
     val lastIdea = MutableStateFlow<com.pianoorchestra.compose.Idea?>(null)
     @Volatile var pendingIdea: com.pianoorchestra.compose.Idea? = null
