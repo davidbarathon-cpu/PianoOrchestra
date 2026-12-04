@@ -19,13 +19,19 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Reprendre PDMX déjà téléchargé
+        uses: actions/cache@v4
+        with:
+          path: /tmp/pdmx
+          key: pdmx-15571083
       - name: Télécharger PDMX
         run: |
           mkdir -p /tmp/pdmx && cd /tmp/pdmx
           for f in PDMX.csv mxl.tar.gz mid.tar.gz; do
-            curl -sSfL --retry 4 -o "$f" "https://zenodo.org/records/15571083/files/$f?download=1"
+            [ -s "$f" ] || curl -sSfL --retry 4 -o "$f" "https://zenodo.org/records/15571083/files/$f?download=1"
             ls -la "$f"
           done
+          tar -tzf mxl.tar.gz | head -3
       - name: Choisir les partitions
         env:
           PDMX_LIMIT: ${{ github.event.inputs.limit }}
@@ -45,8 +51,10 @@ jobs:
           new=json.load(open('/tmp/out/pdmx_items.json', encoding='utf-8'))
           d['items']=[i for i in d['items'] if i.get('src')!='pdmx']+new
           d['version']=int(d.get('version',1))+1
-          src=d.setdefault('sources',[])
-          if not any('PDMX' in str(s) for s in src): src.append({'name':'PDMX (MuseScore, CC0 / domaine public)','url':'https://zenodo.org/records/15571083'})
+          src=d.setdefault('sources',{})
+          if isinstance(src,dict): src['pdmx']='PDMX (MuseScore, CC0 / domaine public) — https://zenodo.org/records/15571083'
+          elif not any('PDMX' in str(x) for x in src): src.append('PDMX (MuseScore, CC0 / domaine public) — https://zenodo.org/records/15571083')
+          if not new: raise SystemExit('aucune partition choisie : catalogue inchangé')
           for out in (p,'app/src/main/assets/catalog/catalog.json'):
               json.dump(d, open(out,'w',encoding='utf-8'), ensure_ascii=False, separators=(',',':'))
           print(len(d['items']),'morceaux, version',d['version'])

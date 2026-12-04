@@ -71,27 +71,45 @@ TRAD_TITLES = re.compile(r"\b(kalinka|korobeiniki|korobushka|ochi chornye|dark e
 # jamais : films, jeux, anime, chansons récentes (même marquées domaine public par celui qui les a mises en ligne)
 BANNED = re.compile(r"\b(soundtrack|film|movie|anime|video ?game|videogame|game|ost|disney|ghibli|hisaishi|zimmer|einaudi|tiersen|yiruma|williams|morricone|shore|howard|kpop|k pop|pop|rock|metal|undertale|minecraft|pokemon|zelda|mario|naruto|marvel|star wars|harry potter|interstellar|titanic|frozen|coldplay|adele|beatles|queen|taylor|swift|elvis|abba|lennon|sheeran|bts|toby fox|nintendo|cover|meme)\b")
 
+PIANO_WORDS = ("piano", "klavier", "pianoforte", "фортепиано", "rhodes", "keyboard", "grand", "0")
 def piano_only(row):
-    tracks = [t.strip().lower() for t in (row.get("tracks") or "").split("-") if t.strip()]
-    n = int(float(row.get("n_tracks") or 0))
-    return 1 <= n <= 2 and tracks and all(("piano" in t or "klavier" in t or "pianoforte" in t or "фортепиано" in t) for t in tracks)
+    tracks = [t.strip().lower() for t in re.split(r"[-,;|]", row.get("tracks") or "") if t.strip()]
+    n = int(float(row.get("n_tracks") or 0) or len(tracks))
+    return 1 <= n <= 2 and bool(tracks) and all(any(w == t or w in t for w in PIANO_WORDS) for t in tracks)
 
 def truthy(v): return str(v).strip().lower() in ("true", "1", "yes")
 
 rows = []
+from collections import Counter
+stage = Counter()
+def num(v):
+    try: return float(v)
+    except (TypeError, ValueError): return 0.0
 with open(CSV, newline="", encoding="utf-8") as f:
-    for row in csv.DictReader(f):
-        if not truthy(row.get("subset:no_license_conflict")) or not truthy(row.get("is_best_unique_arrangement")): continue
-        if not row.get("mxl") or row["mxl"] in ("", "NA", "nan"): continue
+    reader = csv.DictReader(f)
+    print("colonnes :", reader.fieldnames, file=sys.stderr)
+    for i, row in enumerate(reader):
+        if i < 3: print("exemple :", {k: (row.get(k) or "")[:80] for k in ("mxl", "tracks", "n_tracks", "subset:no_license_conflict", "is_best_unique_arrangement", "license_conflict", "composer_name", "title", "is_original", "rating", "n_favorites", "complexity")}, file=sys.stderr)
+        stage["lus"] += 1
+        if row.get("subset:no_license_conflict") is not None and not truthy(row.get("subset:no_license_conflict")): continue
+        if row.get("license_conflict") is not None and truthy(row.get("license_conflict")): continue
+        stage["licence"] += 1
+        if row.get("is_best_unique_arrangement") is not None and not truthy(row.get("is_best_unique_arrangement")): continue
+        stage["sans doublon"] += 1
+        if not row.get("mxl") or row["mxl"].strip() in ("", "NA", "nan", "None"): continue
+        stage["avec mxl"] += 1
         if not piano_only(row): continue
+        stage["piano seul"] += 1
         if truthy(row.get("has_paywall")) or truthy(row.get("is_draft")): continue
-        notes = int(float(row.get("n_notes") or 0))
+        notes = int(num(row.get("n_notes")))
         if notes < 60: continue
+        stage["assez de notes"] += 1
         title = (row.get("title") or row.get("song_name") or "").strip()
         comp = (row.get("composer_name") or "").strip()
         artist = (row.get("artist_name") or "").strip()
         blob = norm(" ".join([title, row.get("subtitle") or "", comp, artist, row.get("genres") or "", row.get("tags") or "", row.get("groups") or ""]))
         if BANNED.search(blob): continue
+        stage["pas de film/pop"] += 1
         who = None; kind = None
         cn = norm(comp + " " + artist)
         for key, val in PD.items():
@@ -102,12 +120,14 @@ with open(CSV, newline="", encoding="utf-8") as f:
         if who is None and truthy(row.get("is_original")):
             who = (artist or comp or "Auteur", artist or comp or "Автор", "moderne"); kind = "orig"
         if who is None: continue
-        fav = int(float(row.get("n_favorites") or 0)); views = int(float(row.get("n_views") or 0))
-        rating = float(row.get("rating") or 0)
+        stage["auteur libre (" + kind + ")"] += 1
+        fav = int(num(row.get("n_favorites"))); views = int(num(row.get("n_views")))
+        rating = num(row.get("rating"))
         if kind == "orig" and (fav < 15 or (rating and rating < 4.2)): continue      # les créations : seulement les plus aimées
         if rating and rating < 3.6: continue
         score = fav * 3 + views / 200 + rating * 20 + (40 if kind == "pd" else 0)
-        cx = float(row.get("complexity") or 1)
+        stage["bien aimé"] += 1
+        cx = num(row.get("complexity")) or 1
         level = 1 if cx <= 1 else (2 if cx <= 2 else 3)
         rows.append(dict(row=row, title=title, who=who, kind=kind, score=score, level=level))
 
@@ -120,6 +140,7 @@ for r in rows:
     key = (norm(r["title"])[:40], r["who"][0])
     if quota[k] <= 0 or key in seen: continue
     seen.add(key); quota[k] -= 1; chosen.append(r)
+print("étapes :", dict(stage), file=sys.stderr)
 print(f"candidats {len(rows)}, gardés {len(chosen)}", file=sys.stderr)
 
 def member_index(tar_path):
@@ -161,5 +182,4 @@ for r in chosen:
     if r["kind"] == "orig": it["s"] = "creation"
     items.append(it)
 json.dump(items, open(os.path.join(OUT, "pdmx_items.json"), "w", encoding="utf-8"), ensure_ascii=False)
-from collections import Counter
 print(f"publiés {len(items)} : " + str(Counter(i["s"] for i in items)) + " niveaux " + str(Counter(i["l"] for i in items)), file=sys.stderr)
