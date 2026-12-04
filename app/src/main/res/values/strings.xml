@@ -187,7 +187,7 @@
     <string name="resume">Reprendre</string>
     <string name="resume_empty">Choisis un morceau pour commencer</string>
     <string name="sounds_ready">Câble USB · sons prêts</string>
-    <string name="settings_ambiance">Ambiance</string>
+    <string name="settings_ambiance">Couleurs de l’aurore</string>
     <string name="ambiance_nuit">Nuit</string>
     <string name="ambiance_aurore">Aurore</string>
     <string name="ambiance_ocean">Océan</string>
@@ -353,4 +353,17 @@
     <string name="sheet">Feuille PDF</string>
     <string name="sheet_done">Feuille prête : « %1$s », rangée dans tes morceaux.</string>
     <string name="sheet_file">feuille</string>
+    <!-- décors -->
+    <string name="settings_decor">Décor</string>
+    <string name="settings_decor_sub">Selon l’humeur : toute l’app change d’habit.</string>
+    <string name="decor_laque">Laque de concert</string>
+    <string name="decor_plateau">Le plateau</string>
+    <string name="decor_aurore">Aurore vivante</string>
+    <string name="home_evening">Bonsoir,\nBermet</string>
+    <string name="home_morning">Bonjour,\nBermet</string>
+    <string name="home_resume_line">« %1$s » est restée ouverte sur le pupitre.</string>
+    <string name="home_resume_none">Choisis un morceau : l’orchestre est prêt.</string>
+    <string name="home_resume_button">Reprendre le morceau</string>
+    <string name="home_stage_line">L’orchestre est assis. Il n’attend que toi.</string>
+    <string name="home_choose">Choisir un morceau</string>
 </resources>

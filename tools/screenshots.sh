@@ -65,13 +65,17 @@ WAIT=10 shot "tablette-fr-15-repetition" --es po_lang fr --ei po_carnet 0
 WAIT=10 shot "tablette-ru-15-repetition" --es po_lang ru --ei po_carnet 0
 WAIT=8 shot "tablette-fr-16-morceaux-avec-repetition" --es po_lang fr --es po_screen playalong
 
-# les deux autres ambiances (Bermet choisit dans les réglages)
-WAIT=10 shot "tablette-fr-9-aurore-accueil" --es po_lang fr --es po_screen home --es po_ambiance aurore
+# les trois décors (Bermet choisit dans les réglages) : le plateau, puis l'aurore et ses ambiances
+WAIT=10 shot "tablette-fr-21-plateau-accueil" --es po_lang fr --es po_screen home --es po_decor plateau
+WAIT=8 shot "tablette-ru-21-plateau-accueil" --es po_lang ru --es po_screen home
+WAIT=10 shot "tablette-fr-22-plateau-groupe" --es po_lang fr --ei po_song 0
+shot "tablette-fr-23-plateau-reglages" --es po_lang fr --es po_screen settings
+WAIT=10 shot "tablette-fr-9-aurore-accueil" --es po_lang fr --es po_screen home --es po_ambiance aurore --es po_decor aurore
 WAIT=12 shot "tablette-fr-10-aurore-jeu-libre" --es po_lang fr --es po_screen freeplay --es po_chord 48,52,55
 WAIT=10 shot "tablette-fr-11-ocean-accueil" --es po_lang fr --es po_screen home --es po_ambiance ocean
 shot "tablette-fr-12-ocean-reglages" --es po_lang fr --es po_screen settings
 WAIT=10 shot "tablette-fr-13-ocean-groupe" --es po_lang fr --ei po_song 2
-adb shell am start -S -W -n $PKG/.MainActivity --es po_ambiance nuit > /dev/null
+adb shell am start -S -W -n $PKG/.MainActivity --es po_ambiance nuit --es po_decor laque > /dev/null
 sleep 4
 
 # le groupe joue-t-il vraiment ? on lance la lecture et on vérifie que le temps avance

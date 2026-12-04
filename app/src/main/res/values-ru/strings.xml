@@ -180,7 +180,7 @@
     <string name="resume">Продолжить</string>
     <string name="resume_empty">Выбери пьесу, чтобы начать</string>
     <string name="sounds_ready">USB-кабель · звуки готовы</string>
-    <string name="settings_ambiance">Оформление</string>
+    <string name="settings_ambiance">Цвета сияния</string>
     <string name="ambiance_nuit">Ночь</string>
     <string name="ambiance_aurore">Заря</string>
     <string name="ambiance_ocean">Океан</string>
@@ -346,4 +346,17 @@
     <string name="sheet">Лист PDF</string>
     <string name="sheet_done">Лист готов: «%1$s», он среди твоих пьес.</string>
     <string name="sheet_file">лист</string>
+    <!-- оформление -->
+    <string name="settings_decor">Оформление</string>
+    <string name="settings_decor_sub">По настроению: всё приложение меняет наряд.</string>
+    <string name="decor_laque">Концертный лак</string>
+    <string name="decor_plateau">Сцена</string>
+    <string name="decor_aurore">Живое сияние</string>
+    <string name="home_evening">Добрый вечер,\nБермет</string>
+    <string name="home_morning">Здравствуй,\nБермет</string>
+    <string name="home_resume_line">«%1$s» осталась открытой на пюпитре.</string>
+    <string name="home_resume_none">Выбери пьесу: оркестр готов.</string>
+    <string name="home_resume_button">Продолжить пьесу</string>
+    <string name="home_stage_line">Оркестр на местах. Он ждёт только тебя.</string>
+    <string name="home_choose">Выбрать пьесу</string>
 </resources>

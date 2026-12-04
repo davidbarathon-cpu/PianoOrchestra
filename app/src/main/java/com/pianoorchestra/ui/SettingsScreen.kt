@@ -80,6 +80,18 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
         ) {
             Panel(Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    SectionTitle(stringResource(R.string.settings_decor))
+                    Text(stringResource(R.string.settings_decor_sub), color = Po.Muted, fontSize = 15.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        for (d in Decor.entries) {
+                            DecorTile(d, Po.decor == d, Modifier.weight(1f)) { Po.decor = d; app.prefs.decor = d.key }
+                        }
+                    }
+                }
+            }
+            // les couleurs de l'aurore (seulement pour ce décor)
+            if (Po.decor == Decor.AURORE) Panel(Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     SectionTitle(stringResource(R.string.settings_ambiance))
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         for (a in Ambiance.entries) {
@@ -214,6 +226,59 @@ private fun AiPanel(app: App) {
 }
 
 /** Un aperçu de l'ambiance : son dégradé, ses lumières et une petite carte de verre. */
+/** Un aperçu de chaque décor, dessiné en miniature. */
+@Composable
+private fun DecorTile(d: Decor, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    val accent = when (d) { Decor.LAQUE -> Color(0xFFD9B77E); Decor.PLATEAU -> Color(0xFFD9AA60); Decor.AURORE -> Po.ambiance.accent }
+    Column(
+        modifier.clip(shape).border(if (selected) 2.dp else 1.dp, if (selected) accent else Po.Stroke, shape).clickable(onClick = onClick)
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+            val w = size.width; val h = size.height
+            when (d) {
+                Decor.LAQUE -> {
+                    drawRect(Brush.verticalGradient(listOf(Color(0xFF151A2A), Color(0xFF0A0C15))))
+                    drawRect(Brush.linearGradient(0f to Color.Transparent, 0.45f to Color.White.copy(alpha = 0.06f), 0.55f to Color.Transparent, start = Offset.Zero, end = Offset(w, h)))
+                    // un petit clavier en bas
+                    val top = h * 0.55f
+                    val n = 7
+                    val kw = w / n
+                    for (i in 0 until n) drawRoundRect(Color(0xFFF4ECDD), Offset(i * kw + 1.5f, top), androidx.compose.ui.geometry.Size(kw - 3f, h - top),
+                        androidx.compose.ui.geometry.CornerRadius(5f, 5f))
+                    for (i in listOf(0, 1, 3, 4, 5)) drawRoundRect(Color(0xFF05060B), Offset((i + 1) * kw - kw * 0.28f, top), androidx.compose.ui.geometry.Size(kw * 0.56f, (h - top) * 0.6f),
+                        androidx.compose.ui.geometry.CornerRadius(4f, 4f))
+                    drawLine(Color(0xFFD9B77E), Offset(0f, top - 3f), Offset(w, top - 3f), strokeWidth = 2f)
+                }
+                Decor.PLATEAU -> {
+                    drawRect(Brush.radialGradient(listOf(Color(0xFF4A1226), Color(0xFF16060C)), center = Offset(w / 2, 0f), radius = w))
+                    val c = Offset(w / 2, h * 1.05f)
+                    for (k in 0 until 5) {
+                        val start = 180f + k * 36f + 1.5f
+                        drawArc(if (k == 2) Color(0xFF8A3A2A) else Color(0xFF5E1A2E), start, 33f, true,
+                            Offset(c.x - h * 0.95f, c.y - h * 0.95f), androidx.compose.ui.geometry.Size(h * 1.9f, h * 1.9f))
+                    }
+                    drawCircle(Color(0xFFE8C48A), radius = h * 0.26f, center = c)
+                }
+                Decor.AURORE -> {
+                    val a = Po.ambiance
+                    drawRect(Brush.linearGradient(a.bg))
+                    drawCircle(Brush.radialGradient(listOf(a.glow1.copy(alpha = 0.7f), Color.Transparent), center = Offset(w * 0.15f, h * 0.1f), radius = w * 0.5f), radius = w * 0.5f, center = Offset(w * 0.15f, h * 0.1f))
+                    drawCircle(Brush.radialGradient(listOf(a.glow2.copy(alpha = 0.6f), Color.Transparent), center = Offset(w * 0.9f, h), radius = w * 0.5f), radius = w * 0.5f, center = Offset(w * 0.9f, h))
+                    for ((x, y) in listOf(0.08f to 0.2f, 0.55f to 0.2f)) drawRoundRect(Color.White.copy(alpha = 0.16f), Offset(w * x, h * y), androidx.compose.ui.geometry.Size(w * 0.37f, h * 0.6f),
+                        androidx.compose.ui.geometry.CornerRadius(16f, 16f))
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.05f)).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(when (d) { Decor.LAQUE -> R.string.decor_laque; Decor.PLATEAU -> R.string.decor_plateau; Decor.AURORE -> R.string.decor_aurore }),
+                color = Po.Text, fontSize = 18.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
+            if (selected) Icon(Icons.Rounded.Check, null, tint = accent)
+        }
+    }
+}
+
 @Composable
 private fun AmbianceTile(a: Ambiance, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)

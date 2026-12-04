@@ -36,6 +36,10 @@ class Prefs(context: Context) {
     var ambiance: String
         get() = sp.getString("ambiance", "nuit") ?: "nuit"
         set(v) { sp.edit().putString("ambiance", v).apply() }
+    /** Le décor : laque (par défaut), plateau ou aurore. */
+    var decor: String
+        get() = sp.getString("decor", "laque") ?: "laque"
+        set(v) { sp.edit().putString("decor", v).apply() }
     /** Le dernier morceau ouvert, pour « Reprendre » sur l'accueil. */
     var lastSong: String?
         get() = sp.getString("last_song", null)

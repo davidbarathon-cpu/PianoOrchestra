@@ -52,7 +52,9 @@ class MainActivity : ComponentActivity() {
             if (l != app.prefs.lang) { app.prefs.lang = l; recreate(); return }
         }
         intent.getStringExtra("po_ambiance")?.let { app.prefs.ambiance = it }
+        intent.getStringExtra("po_decor")?.let { app.prefs.decor = it }
         Po.ambiance = Ambiance.of(app.prefs.ambiance)
+        Po.decor = com.pianoorchestra.ui.Decor.of(app.prefs.decor)
         val autoCompose = intent.getStringExtra("po_compose")
         val startScreen = intent.getStringExtra("po_screen")?.let { s -> Screen.entries.firstOrNull { it.name.equals(s, true) } }
         val autoSong = intent.getIntExtra("po_song", -1)
