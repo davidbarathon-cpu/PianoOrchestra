@@ -98,6 +98,21 @@ def piano_only(row):
 
 def truthy(v): return str(v).strip().lower() in ("true", "1", "yes")
 
+def fix(t):
+    """Des titres mal décodés (« Ã© » pour « é ») : on les répare quand c'est possible."""
+    t = (t or "").strip()
+    try:
+        u = t.encode("latin-1").decode("utf-8")
+        return u if u != t else t
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return t
+
+def readable(t):
+    """Un titre lisible : lettres latines ou cyrilliques, pas de bouillie."""
+    letters = [c for c in t if c.isalpha()]
+    ok = [c for c in letters if c.isascii() or "\u00C0" <= c <= "\u024F" or "\u0400" <= c <= "\u04FF"]
+    return len(letters) >= 2 and len(ok) >= 0.9 * len(letters)
+
 rows = []
 from collections import Counter
 stage = Counter()
@@ -123,9 +138,10 @@ with open(CSV, newline="", encoding="utf-8") as f:
         notes = int(num(row.get("n_notes")))
         if notes < 60: continue
         stage["assez de notes"] += 1
-        title = (row.get("title") or row.get("song_name") or "").strip()
-        comp = (row.get("composer_name") or "").strip()
-        artist = (row.get("artist_name") or "").strip()
+        title = fix(row.get("title") or row.get("song_name"))
+        comp = fix(row.get("composer_name")); comp = "" if comp in ("NA", "nan") else comp
+        artist = fix(row.get("artist_name")); artist = "" if artist in ("NA", "nan") else artist
+        if not readable(title): continue
         blob = norm(" ".join([title, row.get("subtitle") or "", comp, artist, row.get("genres") or "", row.get("tags") or "", row.get("groups") or ""]))
         if BANNED.search(blob): continue
         stage["pas de film/pop"] += 1
@@ -136,35 +152,32 @@ with open(CSV, newline="", encoding="utf-8") as f:
                 who = val; kind = "pd"; break
         if who is None and (TRAD.search(blob) or TRAD_TITLES.search(norm(title))):
             who = ("Traditionnel", "Народная музыка", "folk"); kind = "trad"
-        if who is None and truthy(row.get("is_original")):
-            who = (artist or comp or "Auteur", artist or comp or "Автор", "moderne"); kind = "orig"
+        # les « créations originales » déclarées par les internautes ne sont pas fiables (génériques d'anime, Disney…) : on ne les prend pas
         if who is None: continue
+        if who[2] == "hymne": kind = "hymn"
         stage["auteur libre (" + kind + ")"] += 1
         fav = int(num(row.get("n_favorites"))); views = int(num(row.get("n_views")))
         rating = num(row.get("rating"))
-        if kind == "orig" and (fav < 6 or (rating and rating < 4.0)): continue       # les créations : seulement les plus aimées
+        if kind == "trad" and fav < 1 and views < 300: continue                       # les airs traditionnels jamais regardés
         if rating and rating < 3.6: continue
         score = fav * 3 + views / 200 + rating * 20 + (40 if kind == "pd" else 0)
         stage["bien aimé"] += 1
-        cx = num(row.get("complexity")) or 1
-        level = 1 if cx <= 1 else (2 if cx <= 2 else 3)
+        # le niveau : celui de MuseScore (1 débutant, 2 intermédiaire, 3 avancé), sinon d'après la densité de notes
+        cx = int(num(row.get("complexity")))
+        npb = num(row.get("notes_per_bar"))
+        level = cx if cx in (1, 2, 3) else (1 if npb < 7 else 2 if npb < 16 else 3)
         rows.append(dict(row=row, title=title, who=who, kind=kind, score=score, level=level))
 
 # les meilleures, avec des parts pour chaque sorte (classique, traditionnel, créations)
 rows.sort(key=lambda r: -r["score"])
-quota = {"pd": int(LIMIT * 0.55), "trad": int(LIMIT * 0.30), "orig": int(LIMIT * 0.15)}
+quota = {"pd": LIMIT, "trad": min(1000, int(LIMIT * 0.3)), "hymn": 150}
 seen = set(); chosen = []
 for r in rows:
     k = r["kind"]
     key = (norm(r["title"])[:40], r["who"][0])
     if quota[k] <= 0 or key in seen: continue
     seen.add(key); quota[k] -= 1; chosen.append(r)
-# s'il reste de la place (pas assez de classique), on complète avec les meilleurs des autres
-for r in rows:
-    if len(chosen) >= LIMIT: break
-    key = (norm(r["title"])[:40], r["who"][0])
-    if key in seen: continue
-    seen.add(key); chosen.append(r)
+chosen = chosen[:LIMIT]
 print("étapes :", dict(stage), file=sys.stderr)
 print(f"candidats {len(rows)}, gardés {len(chosen)}", file=sys.stderr)
 
@@ -204,7 +217,6 @@ for r in chosen:
     it = {"id": r["id"], "t": r["title"][:90], "o": "", "cf": fr, "cr": ru, "s": era, "l": r["level"], "src": "pdmx",
           "xml": BASE + r["id"] + ".mxl", "lic": "CC0 / domaine public (PDMX, MuseScore)"}
     if r["stem"] in have_mid: it["mid"] = BASE + r["id"] + ".mid"
-    if r["kind"] == "orig": it["s"] = "creation"
     items.append(it)
 json.dump(items, open(os.path.join(OUT, "pdmx_items.json"), "w", encoding="utf-8"), ensure_ascii=False)
 print(f"publiés {len(items)} : " + str(Counter(i["s"] for i in items)) + " niveaux " + str(Counter(i["l"] for i in items)), file=sys.stderr)
