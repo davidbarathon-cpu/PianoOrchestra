@@ -146,6 +146,11 @@ class App : Application() {
     lateinit var audio: AudioEngine
     val player = SongPlayer()
     val band = com.pianoorchestra.band.Band()
+    /** Vrai seulement pendant que l'écran du jeu libre est ouvert : ailleurs, un accord ne relance pas le groupe. */
+    @Volatile var bandListening = false
+
+    /** Arrête toute la musique de la tablette (groupe du jeu libre et lecteur). */
+    fun stopAllMusic() { band.stop(); player.stop() }
     val live = LiveInput()
 
     private val _soundState = MutableStateFlow(SoundState.LOADING)
@@ -169,7 +174,8 @@ class App : Application() {
         midi.addListener { s, a, b ->
             live.onMidi(s, a, b)
             player.onLive(s, a, b)
-            band.onLive(s, a, b)
+            // le groupe n'écoute le piano que sur l'écran du jeu libre
+            if (bandListening) band.onLive(s, a, b)
             recorder.onMidi(s, a, b)
             val s2 = synth ?: return@addListener
             if (!prefs.echo) return@addListener

@@ -366,4 +366,5 @@
     <string name="home_resume_button">Reprendre le morceau</string>
     <string name="home_stage_line">L’orchestre est assis. Il n’attend que toi.</string>
     <string name="home_choose">Choisir un morceau</string>
+    <string name="stop_music">Arrêter la musique</string>
 </resources>

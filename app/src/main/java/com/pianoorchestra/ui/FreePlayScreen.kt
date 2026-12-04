@@ -66,6 +66,11 @@ private val STYLE_NAMES = mapOf(
 fun FreePlayScreen(app: App, lang: String, onBack: () -> Unit, onIdea: () -> Unit = {}) {
     val st by app.band.state.collectAsState()
     val idea by app.lastIdea.collectAsState()
+    // le groupe écoute le piano tant que l'écran est ouvert ; en partant (flèche, geste retour…), il s'arrête
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        app.bandListening = true
+        onDispose { app.bandListening = false; app.band.stop() }
+    }
     val keys by app.live.keys.collectAsState()
     val names = stringArrayResource(R.array.note_names)
     var tempoDrag by remember { mutableStateOf<Float?>(null) }

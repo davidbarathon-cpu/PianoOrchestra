@@ -199,6 +199,7 @@ private val GoldDeep = Color(0xFFA9864E)
 private fun LacquerHome(app: App, st: HomeState, onLang: (String) -> Unit, onOpen: (Screen) -> Unit, resume: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > 760.dp
+        val roomy = maxWidth > 1100.dp
         if (wide) {
             val keysH = (maxHeight * 0.42f).coerceIn(250.dp, 380.dp)
             Column(Modifier.fillMaxSize()) {
@@ -223,7 +224,7 @@ private fun LacquerHome(app: App, st: HomeState, onLang: (String) -> Unit, onOpe
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 GoldButton(stringResource(if (st.last != null) R.string.home_resume_button else R.string.home_choose), resume)
                                 Spacer(Modifier.width(16.dp))
-                                ExtraLinks(maxWidth > 1100.dp, onOpen)
+                                ExtraLinks(roomy, onOpen)
                             }
                         }
                         MusicStand(st, Modifier.width(430.dp).height(250.dp), resume)

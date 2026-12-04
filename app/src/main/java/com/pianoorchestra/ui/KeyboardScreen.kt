@@ -71,8 +71,14 @@ fun KeyboardScreen(app: App, lang: String, onBack: () -> Unit) {
         }
     }
 
+    val bandState by app.band.state.collectAsState()
+    val playerState by app.player.state.collectAsState()
+    val musicOn = bandState.running || playerState.playing
     Column(Modifier.fillMaxSize()) {
-        TopBar(stringResource(R.string.menu_keyboard), onBack)
+        TopBar(stringResource(R.string.menu_keyboard), onBack) {
+            // si une musique joue encore (groupe ou morceau), on peut toujours l'arrêter d'ici
+            if (musicOn) GlassPill(stringResource(R.string.stop_music), androidx.compose.material.icons.Icons.Rounded.Stop) { app.stopAllMusic() }
+        }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
             val wide = maxWidth > 760.dp
             val settings: @Composable (Modifier) -> Unit = { m ->
