@@ -370,4 +370,9 @@
     <string name="catalog_all_styles">Все жанры</string>
     <string name="web_title">Современная музыка</string>
     <string name="web_hint">На этих сайтах скачай ноты (MusicXML, MIDI, Guitar Pro или PDF), затем «Открыть в Piano Orchestra» — они откроются здесь.</string>
+    <string name="tracks">Дорожки</string>
+    <string name="tracks_hint">🎹 дорожка, которую играешь ты (планшет её не играет) · M выключить · S слушать отдельно. Номер загорается, когда дорожка звучит.</string>
+    <string name="tracks_reset">Включить всё</string>
+    <string name="you_play_track">Эту партию играешь ты</string>
+    <string name="i_play">Я играю эту дорожку</string>
 </resources>

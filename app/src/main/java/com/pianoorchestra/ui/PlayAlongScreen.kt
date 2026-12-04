@@ -49,6 +49,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import com.pianoorchestra.player.TrackActivity
+import com.pianoorchestra.player.cleanTrackName
+import androidx.compose.material.icons.rounded.Piano
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FiberManualRecord
@@ -451,6 +454,7 @@ private fun PlayerView(app: App, lang: String, song: Song, onBack: () -> Unit, o
     val context = LocalContext.current
 
     val parts = remember(song) { song.parts.filter { it.noteCount > 0 } }
+    val activity = remember(song) { TrackActivity(song) }
     var userPart by remember(song) { mutableIntStateOf(
         if (app.demoHand != 0) song.parts.filter { it.program < 8 && !it.isDrums && it.noteCount > 0 }.maxByOrNull { it.noteCount }?.index ?: defaultUserPart(song)
         else defaultUserPart(song)) }
@@ -535,6 +539,47 @@ private fun PlayerView(app: App, lang: String, song: Song, onBack: () -> Unit, o
         if (falling) FallingView(app, lang, song, userPart, state, Modifier.weight(1f).fillMaxWidth(), hand, transpose) { falling = false }
         else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
             val wide = maxWidth > 760.dp
+            // les pistes du fichier : on choisit celle qu'on joue, on en coupe ou on en isole une pour l'écouter
+            val mixer: @Composable (Modifier) -> Unit = { m ->
+                Panel(m) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            SectionTitle(stringResource(R.string.tracks), Modifier.weight(1f))
+                            if (muted.any { it } || solo.any { it }) Chip(stringResource(R.string.tracks_reset), selected = false) {
+                                for (p in parts) {
+                                    if (muted[p.index]) { muted[p.index] = false; app.player.setMuted(p.index, false) }
+                                    if (solo[p.index]) { solo[p.index] = false; app.player.setSolo(p.index, false) }
+                                }
+                            }
+                        }
+                        Text(stringResource(R.string.tracks_hint), color = Po.Muted, fontSize = 13.sp, lineHeight = 17.sp)
+                        val anySolo = solo.any { it }
+                        parts.forEachIndexed { k, p ->
+                            val heard = p.index != userPart && !muted[p.index] && (!anySolo || solo[p.index])
+                            MixerRow(
+                                number = k + 1,
+                                label = trackTitle(p),
+                                sub = trackSub(p),
+                                active = state.playing && activity.isActive(p.index, state.position),
+                                heard = heard,
+                                isUser = p.index == userPart,
+                                canPlay = !p.isDrums,
+                                muted = muted[p.index],
+                                solo = solo[p.index],
+                                volume = volume[p.index],
+                                showVolume = wide,
+                                onPlay = {
+                                    val np = if (userPart == p.index) -1 else p.index
+                                    userPart = np; hand = 0; app.player.setHands(np, 0)
+                                },
+                                onMute = { muted[p.index] = it; app.player.setMuted(p.index, it) },
+                                onSolo = { solo[p.index] = it; app.player.setSolo(p.index, it) },
+                                onVolume = { volume[p.index] = it; app.player.setVolume(p.index, it) },
+                            )
+                        }
+                    }
+                }
+            }
             val controls: @Composable (Modifier) -> Unit = { m ->
                 Column(m, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     // lecture
@@ -590,6 +635,8 @@ private fun PlayerView(app: App, lang: String, song: Song, onBack: () -> Unit, o
                             )
                         }
                     }
+                    // sur téléphone, les pistes tout de suite sous la lecture
+                    if (!wide) mixer(Modifier.fillMaxWidth())
                     // apprendre le morceau
                     Panel(Modifier.fillMaxWidth()) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -732,34 +779,14 @@ private fun PlayerView(app: App, lang: String, song: Song, onBack: () -> Unit, o
                     }
                 }
             }
-            val mixer: @Composable (Modifier) -> Unit = { m ->
-                Panel(m) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        SectionTitle(stringResource(R.string.mixer))
-                        for (p in parts) {
-                            MixerRow(
-                                label = partLabel(p),
-                                isUser = p.index == userPart,
-                                muted = muted[p.index],
-                                solo = solo[p.index],
-                                volume = volume[p.index],
-                                onMute = { muted[p.index] = it; app.player.setMuted(p.index, it) },
-                                onSolo = { solo[p.index] = it; app.player.setSolo(p.index, it) },
-                                onVolume = { volume[p.index] = it; app.player.setVolume(p.index, it) },
-                            )
-                        }
-                    }
-                }
-            }
             if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxSize()) {
                     controls(Modifier.weight(1f).verticalScroll(rememberScrollState()))
                     mixer(Modifier.weight(1f).verticalScroll(rememberScrollState()))
                 }
             } else {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     controls(Modifier.fillMaxWidth())
-                    mixer(Modifier.fillMaxWidth())
                 }
             }
         }
@@ -782,38 +809,66 @@ fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boo
 
 @Composable
 private fun MixerRow(
-    label: String, isUser: Boolean, muted: Boolean, solo: Boolean, volume: Float,
-    onMute: (Boolean) -> Unit, onSolo: (Boolean) -> Unit, onVolume: (Float) -> Unit,
+    number: Int, label: String, sub: String?, active: Boolean, heard: Boolean, isUser: Boolean, canPlay: Boolean,
+    muted: Boolean, solo: Boolean, volume: Float, showVolume: Boolean,
+    onPlay: () -> Unit, onMute: (Boolean) -> Unit, onSolo: (Boolean) -> Unit, onVolume: (Float) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.width(150.dp)) {
-            Text(label, color = if (muted) Po.Muted else Po.Text, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (isUser) Text(stringResource(R.string.you_play), color = Po.Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        }
-        if (isUser) {
-            Icon(Icons.Rounded.Headphones, null, tint = Po.Gold, modifier = Modifier.padding(horizontal = 12.dp))
-            Spacer(Modifier.weight(1f))
-        } else {
-            IconButton(onClick = { onMute(!muted) }) {
-                Icon(if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, stringResource(R.string.mute),
-                    tint = if (muted) Po.Danger else Po.Text)
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(if (isUser) Po.Gold.copy(alpha = 0.12f) else Po.CardHigh.copy(alpha = 0.5f))
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // le numéro de la piste, qui s'allume quand elle joue
+            Box(
+                Modifier.size(30.dp).clip(CircleShape)
+                    .background(if (active && heard) Po.Teal else if (active) Po.Gold.copy(alpha = 0.6f) else Po.Card),
+                contentAlignment = Alignment.Center
+            ) { Text("$number", color = if (active) Po.Night else Po.Muted, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(label, color = if (heard || isUser) Po.Text else Po.Muted, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val line = if (isUser) stringResource(R.string.you_play_track) else sub
+                if (line != null) Text(line, color = if (isUser) Po.Gold else Po.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontWeight = if (isUser) FontWeight.Bold else FontWeight.Normal)
             }
-            Text(
-                "S",
-                color = if (solo) Po.Night else Po.Muted,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                    .background(if (solo) Po.Teal else Po.CardHigh)
-                    .clickable { onSolo(!solo) }
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-            )
-            Slider(
-                value = volume, onValueChange = onVolume, modifier = Modifier.weight(1f).padding(start = 12.dp),
-                colors = SliderDefaults.colors(thumbColor = Po.Teal, activeTrackColor = Po.Teal, inactiveTrackColor = Po.Stroke)
-            )
+            if (canPlay) {
+                Spacer(Modifier.width(6.dp))
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).background(if (isUser) Po.Gold else Po.Card).clickable(onClick = onPlay),
+                    contentAlignment = Alignment.Center
+                ) { Icon(Icons.Rounded.Piano, stringResource(R.string.i_play), tint = if (isUser) Po.Night else Po.Muted, modifier = Modifier.size(22.dp)) }
+            }
+            Spacer(Modifier.width(6.dp))
+            MixButton("M", muted && !isUser, Po.Danger, enabled = !isUser) { onMute(!muted) }
+            Spacer(Modifier.width(6.dp))
+            MixButton("S", solo && !isUser, Po.Teal, enabled = !isUser) { onSolo(!solo) }
         }
+        if (showVolume && !isUser) Slider(
+            value = volume, onValueChange = onVolume, modifier = Modifier.fillMaxWidth().height(28.dp).padding(start = 40.dp),
+            colors = SliderDefaults.colors(thumbColor = Po.Teal, activeTrackColor = Po.Teal, inactiveTrackColor = Po.Stroke)
+        )
     }
 }
+
+/** Un bouton carré « M » (couper) ou « S » (seule), comme sur une table de mixage. */
+@Composable
+private fun MixButton(text: String, on: Boolean, color: androidx.compose.ui.graphics.Color, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
+            .background(if (on) color else Po.Card)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { Text(text, color = if (on) Po.Night else if (enabled) Po.Text else Po.Stroke, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+}
+
+/** Le nom de la piste écrit dans le fichier (« Lead Vocal », « Piano RH »…), sinon le rôle et l'instrument. */
+@Composable
+private fun trackTitle(p: Part): String = cleanTrackName(p.name) ?: partLabel(p)
+
+/** Sous le nom : l'instrument (« Guitare », « Batterie »…), quand le nom vient du fichier. */
+@Composable
+private fun trackSub(p: Part): String? = if (cleanTrackName(p.name) != null) partLabel(p) else null
 
 /** « Mélodie · Flûte », « Basse », « Batterie »… dans la langue choisie. */
 @Composable
