@@ -81,6 +81,7 @@ fun CatalogScreen(app: App, lang: String, onBack: () -> Unit, onOpen: (String) -
     var all by remember { mutableStateOf<List<Catalog.Item>?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var level by rememberSaveable { mutableIntStateOf(0) }
+    var style by rememberSaveable { mutableStateOf("") }
     var tick by remember { mutableIntStateOf(0) }
     val busy = remember { mutableStateMapOf<String, Boolean>() }
     var detail by remember { mutableStateOf<Catalog.Item?>(null) }
@@ -88,9 +89,11 @@ fun CatalogScreen(app: App, lang: String, onBack: () -> Unit, onOpen: (String) -
     LaunchedEffect(tick) { all = withContext(Dispatchers.IO) { app.catalog.items() } }
     LaunchedEffect(Unit) { if (app.catalog.refresh()) tick++ }
 
-    val shown = remember(all, query, level) {
-        all.orEmpty().filter { (level == 0 || it.level == level) && it.matches(query) }
+    val shown = remember(all, query, level, style) {
+        all.orEmpty().filter { (level == 0 || it.level == level) && (style == "" || it.style == style) && it.matches(query) }
     }
+    // les familles présentes dans le catalogue, les plus fournies d'abord
+    val styles = remember(all) { all.orEmpty().groupingBy { it.style }.eachCount().entries.sortedByDescending { it.value }.map { it.key } }
 
     fun download(item: Catalog.Item, open: Boolean) {
         if (busy[item.id] == true) return
@@ -150,6 +153,16 @@ fun CatalogScreen(app: App, lang: String, onBack: () -> Unit, onOpen: (String) -
                 Chip(levelName(l), selected = level == l) { level = l }
             }
         }
+        // et le genre : baroque, romantique, airs traditionnels, créations…
+        LazyRow(
+            Modifier.fillMaxWidth().padding(bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp)
+        ) {
+            rowItems(listOf("") + styles) { st ->
+                Chip(if (st == "") stringResource(R.string.catalog_all_styles) else styleName(st, lang), selected = style == st) { style = st }
+            }
+        }
 
         if (all == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Po.Gold) }
@@ -191,12 +204,14 @@ private fun levelName(l: Int) = stringResource(when (l) {
 
 /** Style musical, en français ou en russe. */
 fun styleName(s: String, lang: String): String {
-    val fr = mapOf("baroque" to "Baroque", "classique" to "Classique", "romantique" to "Romantique", "folk" to "Folklore",
+    val fr = mapOf("baroque" to "Baroque", "classique" to "Classique", "romantique" to "Romantique", "folk" to "Airs traditionnels",
         "jazz" to "Ragtime et jazz", "technique" to "Étude technique", "moderne" to "Moderne", "marche" to "Marche",
-        "danse" to "Danse", "hymne" to "Hymne", "chanson" to "Chanson", "concert" to "Concert")
+        "danse" to "Danse", "hymne" to "Hymne", "chanson" to "Chanson", "concert" to "Concert",
+        "creation" to "Créations d'aujourd'hui")
     val ru = mapOf("baroque" to "Барокко", "classique" to "Классицизм", "romantique" to "Романтизм", "folk" to "Народная",
         "jazz" to "Регтайм и джаз", "technique" to "Этюд", "moderne" to "Современная", "marche" to "Марш",
-        "danse" to "Танец", "hymne" to "Гимн", "chanson" to "Песня", "concert" to "Концертная")
+        "danse" to "Танец", "hymne" to "Гимн", "chanson" to "Песня", "concert" to "Концертная",
+        "creation" to "Современные пьесы")
     return (if (lang == "ru") ru else fr)[s] ?: s
 }
 

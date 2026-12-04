@@ -115,7 +115,8 @@ fun HomeScreen(app: App, lang: String, onLang: (String) -> Unit, onOpen: (Screen
 @Composable
 private fun greeting(): String {
     val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-    return stringResource(if (h >= 18 || h < 5) R.string.home_evening else R.string.home_morning)
+    // bonsoir de 18 h à minuit ; ensuite, au cœur de la nuit comme le matin, bonjour
+    return stringResource(if (h >= 18) R.string.home_evening else R.string.home_morning)
 }
 
 /** L'état du piano (et des sons), en une pastille. */

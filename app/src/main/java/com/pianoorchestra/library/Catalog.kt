@@ -89,7 +89,9 @@ class Catalog(private val context: Context, private val library: SongLibrary) {
             main = File(dir, "${item.fileBase}.mid").apply { writeBytes(bytes) }
         }
         item.xml?.let { url ->
-            main = File(dir, "${item.fileBase}.musicxml").apply { writeBytes(get(url)) }
+            val bytes = get(url)
+            // un .mxl est un MusicXML compressé (zip) : on en sort la partition
+            main = File(dir, "${item.fileBase}.musicxml").apply { writeBytes(if (url.endsWith(".mxl")) unzipMxl(bytes) else bytes) }
         }
         item.pdf?.let { url ->
             runCatching { get(url) }.getOrNull()?.takeIf { it.size > 4 && String(it, 0, 4, Charsets.US_ASCII) == "%PDF" }?.let {
@@ -111,6 +113,18 @@ class Catalog(private val context: Context, private val library: SongLibrary) {
     }
 
     companion object {
+        /** La partition d'un fichier .mxl : celle que désigne META-INF/container.xml, sinon le premier .xml. */
+        fun unzipMxl(bytes: ByteArray): ByteArray {
+            val entries = HashMap<String, ByteArray>()
+            java.util.zip.ZipInputStream(bytes.inputStream()).use { z ->
+                var e = z.nextEntry
+                while (e != null) { if (!e.isDirectory) entries[e.name] = z.readBytes(); e = z.nextEntry }
+            }
+            val root = entries["META-INF/container.xml"]?.toString(Charsets.UTF_8)?.let { Regex("full-path=\"([^\"]+)\"").find(it)?.groupValues?.get(1) }
+            return entries[root] ?: entries.entries.firstOrNull { !it.key.startsWith("META-INF") && (it.key.endsWith(".xml") || it.key.endsWith(".musicxml")) }?.value
+                ?: error("partition introuvable dans le .mxl")
+        }
+
         const val REMOTE = "https://raw.githubusercontent.com/davidbarathon-cpu/PianoOrchestra/main/catalog/catalog.json"
         const val BUNDLED_VERSION = 2
 

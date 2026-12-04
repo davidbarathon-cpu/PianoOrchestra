@@ -1,0 +1,56 @@
+name: Catalogue PDMX
+
+# Lancé à la main : télécharge PDMX (Zenodo), choisit les partitions de piano libres de droits,
+# les publie dans la branche « catalogue » et met à jour catalog.json (ce qui reconstruit l'app).
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Nombre de partitions PDMX à garder"
+        default: "4500"
+
+permissions:
+  contents: write
+
+jobs:
+  catalogue:
+    name: Construire le catalogue
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Télécharger PDMX
+        run: |
+          mkdir -p /tmp/pdmx && cd /tmp/pdmx
+          for f in PDMX.csv mxl.tar.gz mid.tar.gz; do
+            curl -sSfL --retry 4 -o "$f" "https://zenodo.org/records/15571083/files/$f?download=1"
+            ls -la "$f"
+          done
+      - name: Choisir les partitions
+        env:
+          PDMX_LIMIT: ${{ github.event.inputs.limit }}
+        run: python3 tools/build_pdmx.py /tmp/pdmx/PDMX.csv /tmp/pdmx/mxl.tar.gz /tmp/pdmx/mid.tar.gz /tmp/out
+      - name: Publier les fichiers (branche catalogue)
+        run: |
+          git config user.name "Piano Orchestra"; git config user.email "actions@github.com"
+          mkdir -p /tmp/cat && cd /tmp/cat && git init -q -b catalogue
+          cp -r /tmp/out/pdmx . && cp $GITHUB_WORKSPACE/tools/PDMX_LICENSE.md README.md
+          git add -A && git -c user.name="Piano Orchestra" -c user.email="actions@github.com" commit -qm "Partitions PDMX choisies pour le catalogue"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" catalogue
+      - name: Mettre à jour catalog.json
+        run: |
+          python3 - <<'PY'
+          import json
+          p='catalog/catalog.json'; d=json.load(open(p, encoding='utf-8'))
+          new=json.load(open('/tmp/out/pdmx_items.json', encoding='utf-8'))
+          d['items']=[i for i in d['items'] if i.get('src')!='pdmx']+new
+          d['version']=int(d.get('version',1))+1
+          src=d.setdefault('sources',[])
+          if not any('PDMX' in str(s) for s in src): src.append({'name':'PDMX (MuseScore, CC0 / domaine public)','url':'https://zenodo.org/records/15571083'})
+          for out in (p,'app/src/main/assets/catalog/catalog.json'):
+              json.dump(d, open(out,'w',encoding='utf-8'), ensure_ascii=False, separators=(',',':'))
+          print(len(d['items']),'morceaux, version',d['version'])
+          PY
+          git add catalog/catalog.json app/src/main/assets/catalog/catalog.json
+          git commit -qm "Catalogue : partitions PDMX (piano, domaine public)"
+          git push

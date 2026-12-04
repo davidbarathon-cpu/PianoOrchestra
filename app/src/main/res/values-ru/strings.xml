@@ -367,4 +367,5 @@
     <string name="family_jazz">Джаз и блюз</string>
     <string name="auto_vary">Группа сама меняет игру</string>
     <string name="auto_vary_sub">Каждые 8 тактов — брейк и другой вариант игры (в этом стиле их %1$d).</string>
+    <string name="catalog_all_styles">Все жанры</string>
 </resources>

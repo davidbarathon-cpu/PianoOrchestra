@@ -374,4 +374,5 @@
     <string name="family_jazz">Jazz et blues</string>
     <string name="auto_vary">Le groupe varie tout seul</string>
     <string name="auto_vary_sub">Toutes les 8 mesures, un break puis une autre façon de jouer (%1$d dans ce style).</string>
+    <string name="catalog_all_styles">Tous les genres</string>
 </resources>
