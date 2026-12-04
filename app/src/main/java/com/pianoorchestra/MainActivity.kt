@@ -22,6 +22,7 @@ import androidx.core.content.IntentCompat
 import com.pianoorchestra.ui.FreePlayScreen
 import com.pianoorchestra.ui.HomeScreen
 import com.pianoorchestra.ui.KeyboardScreen
+import com.pianoorchestra.ui.LessonsScreen
 import com.pianoorchestra.ui.PlayAlongScreen
 import com.pianoorchestra.ui.PoTheme
 import com.pianoorchestra.ui.CatalogScreen
@@ -65,6 +66,14 @@ class MainActivity : ComponentActivity() {
         app.demoLearn = intent.getBooleanExtra("po_learn", false)
         intent.getStringExtra("po_code")?.let { app.prefs.exchangeCode = it }          // captures : code connu
         val demoCarnet = intent.getIntExtra("po_carnet", -1).takeIf { it >= 0 }
+        // captures : ouvrir un morceau ou une leçon par son identifiant, des progrès et un bilan d'exemple
+        val demoOpen = intent.getStringExtra("po_open")
+        if (intent.getBooleanExtra("po_progress", false)) seedDemoProgress(app)
+        if (demoOpen != null && demoOpen.startsWith("score:")) runCatching {
+            val base = app.library.all().first { it.id == demoOpen.removePrefix("score:") }
+            app.library.scoreOf(base, app.library.load(base, app.prefs.lang), app.prefs.lang, cacheDir)
+        }
+        app.demoReport = intent.getBooleanExtra("po_report", false)
             ?.let { i -> app.library.carnets().getOrNull(i)?.id }
         // captures : un accord tenu sur le clavier à l'écran pour montrer le jeu libre
         intent.getStringExtra("po_chord")?.let { c ->
@@ -81,9 +90,9 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             PoTheme {
-                var screen by rememberSaveable { mutableStateOf(startScreen ?: (if (autoSong >= 0 || demoCarnet != null) Screen.PLAYALONG else Screen.HOME)) }
+                var screen by rememberSaveable { mutableStateOf(startScreen ?: (if (autoSong >= 0 || demoCarnet != null || demoOpen != null) Screen.PLAYALONG else Screen.HOME)) }
                 val lang = app.prefs.lang
-                var resumeId by rememberSaveable { mutableStateOf(demoCarnet) }
+                var resumeId by rememberSaveable { mutableStateOf(demoOpen ?: demoCarnet) }
                 var catalogBack by rememberSaveable { mutableStateOf(Screen.PLAYALONG) }
                 // un fichier reçu d'une autre application (« Ouvrir avec Piano Orchestra ») s'ouvre tout de suite
                 val pending by app.pendingOpen.collectAsState()
@@ -104,12 +113,27 @@ class MainActivity : ComponentActivity() {
                         Screen.EXCHANGE -> ExchangeScreen(app) { screen = Screen.HOME }
                         Screen.COMPOSER -> ComposerScreen(app, lang, onBack = { screen = Screen.HOME },
                             onPlayAlong = { id -> resumeId = id; screen = Screen.PLAYALONG }, autoRequest = autoCompose)
+                        Screen.LESSONS -> LessonsScreen(app, lang, onBack = { screen = Screen.HOME },
+                            onOpen = { id -> resumeId = id; screen = Screen.PLAYALONG })
                         Screen.CATALOG -> CatalogScreen(app, lang, onBack = { screen = catalogBack },
                             onOpen = { id -> resumeId = id; screen = Screen.PLAYALONG })
                     }
                 }
             }
         }
+    }
+
+    /** Pour les captures : quelques bilans déjà faits (étoiles, passages à revoir, jours d'affilée). */
+    private fun seedDemoProgress(app: App) {
+        if (app.progress.played("lesson:L01")) return
+        fun r(stars: Int, acc: Int, weak: List<com.pianoorchestra.player.Spot> = emptyList()) =
+            com.pianoorchestra.player.Report(acc, stars, 40, acc * 40 / 100, 2, 1, 1, weak, 0.0, 30.0, 1.0, false, 0, 300.0)
+        val now = System.currentTimeMillis()
+        val day = 86_400_000L
+        app.progress.record("lesson:L01", "Trouver le do", r(3, 100), now - 2 * day)
+        app.progress.record("lesson:L02", "Do ré mi fa sol", r(2, 91), now - day)
+        app.progress.record("lesson:L03", "Au clair de la lune", r(1, 74, listOf(com.pianoorchestra.player.Spot(3, 4, 6.0, 12.0))), now)
+        app.progress.record("02_pop_rock", "Pop rock en sol", r(2, 88, listOf(com.pianoorchestra.player.Spot(9, 10, 16.0, 20.0))), now)
     }
 
     override fun onNewIntent(intent: Intent) {

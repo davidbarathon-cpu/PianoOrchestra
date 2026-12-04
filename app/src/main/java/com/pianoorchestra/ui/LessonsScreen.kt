@@ -1,0 +1,126 @@
+package com.pianoorchestra.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pianoorchestra.App
+import com.pianoorchestra.Practice
+import com.pianoorchestra.R
+import com.pianoorchestra.learn.Lessons
+
+/**
+ * Les cours (repris de Flowkey) : cinq chapitres de leçons courtes, chacune avec ses étoiles,
+ * les passages à revoir et la régularité (jours d'affilée, minutes du jour).
+ */
+@Composable
+fun LessonsScreen(app: App, lang: String, onBack: () -> Unit, onOpen: (String) -> Unit) {
+    var ver by remember { mutableIntStateOf(0) }
+    val progress = app.progress
+    fun open(id: String, practice: Practice) { app.pendingPractice = practice; onOpen(id) }
+
+    Column(Modifier.fillMaxSize()) {
+        TopBar(stringResource(R.string.lessons_title), onBack)
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(300.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            // la régularité : jours d'affilée, minutes jouées aujourd'hui
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.lessons_sub), color = Po.Muted, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    val streak = progress.streak()
+                    if (streak > 0) StatPill(Icons.Rounded.LocalFireDepartment, stringResource(R.string.lessons_streak, streak))
+                    StatPill(Icons.Rounded.Timer, stringResource(R.string.lessons_today, progress.minutesToday()))
+                }
+            }
+            val review = ver.let { progress.toReview().take(3) }
+            if (review.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                ReviewList(app, lang, review,
+                    onOpen = { id, pt -> open(id, Practice(id, pt.start, pt.end, tempo = 0.7, wait = true)) },
+                    onDismiss = { id, pt -> progress.dismiss(id, pt); ver++ })
+            }
+            for (ch in Lessons.chapters) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    SectionTitle("${ch.number}. ${ch.title(lang)}", Modifier.padding(top = 10.dp))
+                }
+                items(Lessons.all.filter { it.chapter == ch.number }, key = { it.id }) { l ->
+                    LessonCard(Lessons.all.indexOf(l) + 1, l.title(lang), l.text(lang), progress.stars(l.entryId), progress.played(l.entryId)) {
+                        open(l.entryId, Practice(l.entryId, tempo = 1.0, wait = true))
+                    }
+                }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun StatPill(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
+    Row(
+        Modifier.glass(RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = Po.Gold, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(text, color = Po.Text, fontSize = 15.sp)
+    }
+}
+
+@Composable
+private fun LessonCard(number: Int, title: String, text: String, stars: Int, played: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(22.dp)).clickable(onClick = onClick).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(48.dp).clip(CircleShape).background(if (stars > 0) Po.accentBrush else androidx.compose.ui.graphics.SolidColor(Po.CardHigh)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (stars > 0) Icon(Icons.Rounded.Check, null, tint = Po.Night)
+            else Text("$number", color = Po.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Po.Text, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(text, color = Po.Muted, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (played) StarsRow(stars, 18.dp, Modifier.padding(top = 4.dp))
+        }
+    }
+}

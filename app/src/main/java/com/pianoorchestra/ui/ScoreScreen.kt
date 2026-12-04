@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Add
@@ -81,6 +83,20 @@ fun ScoreView(app: App, lang: String, entry: SongLibrary.Entry, onBack: () -> Un
     var userPart by remember { mutableIntStateOf(-1) }
     var hand by remember { mutableIntStateOf(0) }
     var waitMode by remember { mutableStateOf(false) }
+    // les pistes (couper, seule, je joue), le bilan et « sans aide »
+    var showTracks by remember { mutableStateOf(false) }
+    var noHints by remember { mutableStateOf(app.noHints) }
+    val muted = remember(song) { mutableStateListOf(*Array(song?.parts?.size ?: 0) { false }) }
+    val solo = remember(song) { mutableStateListOf(*Array(song?.parts?.size ?: 0) { false }) }
+    val volume = remember(song) { mutableStateListOf(*Array(song?.parts?.size ?: 0) { 1f }) }
+    val report by app.player.report.collectAsState()
+    LaunchedEffect(Unit) { app.player.clearReport() }
+    fun choosePart(idx: Int) {
+        userPart = idx
+        hand = 0
+        app.player.setUserPart(idx)
+        if (idx >= 0) trackOfPart[idx]?.let { webView?.evaluateJavascript("po.showTracks([$it])", null) }
+    }
 
     DisposableEffect(Unit) {
         onDispose { app.player.stop(); webView?.destroy() }
@@ -93,7 +109,9 @@ fun ScoreView(app: App, lang: String, entry: SongLibrary.Entry, onBack: () -> Un
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopBar(entry.title(lang), { app.player.stop(); onBack() })
+        TopBar(entry.title(lang), { app.player.stop(); onBack() }) {
+            if (song != null) GlassPill(stringResource(R.string.tracks), Icons.Rounded.Tune) { showTracks = !showTracks }
+        }
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
@@ -141,6 +159,7 @@ fun ScoreView(app: App, lang: String, entry: SongLibrary.Entry, onBack: () -> Un
                                         melodic.addAll(parts.map { it.index to it.name })
                                         userPart = def?.index ?: -1
                                         app.band.stop()
+                                        app.currentEntry = entry.id.removePrefix("score:") to entry.title(lang)
                                         app.player.load(s)
                                         app.player.setUserPart(userPart)
                                         song = s
@@ -167,8 +186,33 @@ fun ScoreView(app: App, lang: String, entry: SongLibrary.Entry, onBack: () -> Un
                 Text(stringResource(R.string.import_failed) + "\n" + it, color = Po.Danger, fontSize = 16.sp,
                     modifier = Modifier.align(Alignment.Center).background(Po.Solid).padding(20.dp))
             }
+            val s = song
+            if (showTracks && s != null) {
+                Column(
+                    Modifier.align(Alignment.TopEnd).padding(8.dp).fillMaxWidth(if (wide) 0.48f else 1f)
+                        .glass(androidx.compose.foundation.shape.RoundedCornerShape(24.dp), strong = true)
+                        .verticalScroll(rememberScrollState()).padding(14.dp)
+                ) {
+                    TracksPanel(app, s, s.parts.filter { it.noteCount > 0 }, userPart, onUserPart = { choosePart(it) },
+                        muted, solo, volume, showVolume = wide, position = state.position, playing = state.playing, panel = false)
+                    SwitchRow(stringResource(R.string.no_hints), stringResource(R.string.no_hints_sub), noHints) { noHints = it; app.noHints = it }
+                }
+            }
         }
 
+        report?.let { r ->
+            ReportCard(r,
+                onWork = { sp ->
+                    app.player.clearReport()
+                    waitMode = true; app.player.setWaitMode(true)
+                    app.player.setTempo(0.7)
+                    app.player.setLoop(sp.start, sp.end)
+                    if (!state.playing) app.player.play()
+                },
+                onAgain = { app.player.clearReport(); app.player.restart() },
+                onClose = { app.player.clearReport() },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
+        }
         // barre de lecture compacte
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -193,12 +237,7 @@ fun ScoreView(app: App, lang: String, entry: SongLibrary.Entry, onBack: () -> Un
             Spacer(Modifier.width(4.dp))
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((idx, nm) in melodic) {
-                    Chip(nm.ifBlank { "${idx + 1}" }, selected = userPart == idx) {
-                        userPart = idx
-                        hand = 0
-                        app.player.setUserPart(idx)
-                        trackOfPart[idx]?.let { webView?.evaluateJavascript("po.showTracks([$it])", null) }
-                    }
+                    Chip(nm.ifBlank { "${idx + 1}" }, selected = userPart == idx) { choosePart(idx) }
                 }
                 // une main ou les deux (pour le piano) : la tablette joue l'autre
                 val piano = song?.parts?.getOrNull(userPart)?.let { it.program < 8 && !it.isDrums } == true
@@ -210,7 +249,7 @@ fun ScoreView(app: App, lang: String, entry: SongLibrary.Entry, onBack: () -> Un
                 }
             }
         }
-        PianoKeyboard(live = keys, guide = guide, noteNames = names, height = 120.dp,
+        PianoKeyboard(live = keys, guide = if (noHints) emptySet() else guide, noteNames = names, height = 120.dp,
             onNoteOn = { app.screenNoteOn(it) }, onNoteOff = { app.screenNoteOff(it) })
     }
 }

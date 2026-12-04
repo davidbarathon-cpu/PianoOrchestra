@@ -66,6 +66,13 @@ WAIT=10 shot "tablette-ru-15-repetition" --es po_lang ru --ei po_carnet 0
 WAIT=8 shot "tablette-fr-16-morceaux-avec-repetition" --es po_lang fr --es po_screen playalong
 
 # les trois décors (Bermet choisit dans les réglages) : le plateau, puis l'aurore et ses ambiances
+# Flowkey : cours, leçon, bilan, partition d'un MIDI, passages à revoir
+WAIT=8 shot "tablette-fr-24-cours" --es po_lang fr --es po_screen lessons --ez po_progress true
+WAIT=8 shot "tablette-ru-24-cours" --es po_lang ru --es po_screen lessons
+WAIT=10 shot "tablette-fr-25-lecon" --es po_lang fr --es po_open lesson:L03
+WAIT=10 shot "tablette-fr-26-bilan" --es po_lang fr --ei po_song 1 --ez po_report true
+WAIT=16 shot "tablette-fr-27-partition-midi" --es po_lang fr --es po_open score:02_pop_rock
+WAIT=8 shot "tablette-fr-28-morceaux-a-revoir" --es po_lang fr --es po_screen playalong
 WAIT=10 shot "tablette-fr-21-plateau-accueil" --es po_lang fr --es po_screen home --es po_decor plateau
 WAIT=8 shot "tablette-ru-21-plateau-accueil" --es po_lang ru --es po_screen home
 WAIT=10 shot "tablette-fr-22-plateau-groupe" --es po_lang fr --ei po_song 0
@@ -91,6 +98,8 @@ shot "telephone-fr-1-accueil" --es po_lang fr --es po_screen home
 shot "telephone-fr-2-clavier" --es po_lang fr --es po_screen keyboard
 WAIT=12 shot "telephone-fr-4-composition" --es po_lang fr --es po_screen composer --es po_compose 3
 WAIT=10 shot "telephone-fr-3-groupe" --es po_lang fr --ei po_song 0
+WAIT=8 shot "telephone-fr-5-cours" --es po_lang fr --es po_screen lessons
+WAIT=10 shot "telephone-fr-6-lecon" --es po_lang fr --es po_open lesson:L09
 adb shell wm size reset
 adb shell wm density reset
 

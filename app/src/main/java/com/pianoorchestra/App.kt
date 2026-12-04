@@ -141,6 +141,22 @@ class App : Application() {
     lateinit var library: SongLibrary
     /** Les favoris et les listes de Bermet. */
     val lists by lazy { com.pianoorchestra.library.Lists(library.songsDir) }
+    /** Ses progrès : étoiles, séances, passages à revoir. */
+    val progress by lazy { com.pianoorchestra.library.Progress(library.songsDir) }
+    /** Le morceau ouvert dans le lecteur (identifiant et titre), pour ranger ses bilans. */
+    @Volatile var currentEntry: Pair<String, String>? = null
+    /** Un exercice à régler dès que le morceau est chargé (passage à revoir, leçon). */
+    @Volatile var pendingPractice: Practice? = null
+    /** Le morceau tel que chargé (avant la version facile). */
+    @Volatile var originalSong: com.pianoorchestra.player.Song? = null
+    /** La partie à garder après un rechargement (version facile). */
+    @Volatile var keepPart = -1
+    /** Captures d'écran : montrer un bilan d'exemple dans le lecteur. */
+    @Volatile var demoReport = false
+    /** « Sans aide » : le clavier ne montre plus les notes à jouer. */
+    @Volatile var noHints = false
+    /** La version facile choisie, par morceau (0 complète, 1 facile, 2 très facile). */
+    val easyLevels = java.util.concurrent.ConcurrentHashMap<String, Int>()
     lateinit var catalog: com.pianoorchestra.library.Catalog
     lateinit var updater: Updater
     lateinit var audio: AudioEngine
@@ -187,6 +203,8 @@ class App : Application() {
         }
         midi.start()
         player.onRecorded = { bytes, title -> saveTake(bytes, title) }
+        player.onReport = { r -> currentEntry?.let { (id, title) -> progress.record(id, title, r) } }
+        library.registerLessons(cacheDir)
         band.onStart = { player.stop() }
         loadSounds()
         updater.check(quiet = true)
@@ -258,6 +276,7 @@ class App : Application() {
                 exchangeLog.value = (listOf(ExchangeLog(e.kind, e.name, e.from, System.currentTimeMillis())) + exchangeLog.value).take(60)
                 if (e.kind == com.pianoorchestra.exchange.ExchangeServer.Kind.RECEIVED) {
                     if (e.name.endsWith(com.pianoorchestra.library.Lists.FILE)) lists.reload()     // ses listes, restaurées
+                    if (e.name.endsWith(com.pianoorchestra.library.Progress.FILE)) progress.reload()
                     libraryVersion.value++
                 }
             })
@@ -393,3 +412,16 @@ class App : Application() {
         live.onMidi(0x80, note, 0)
     }
 }
+
+/**
+ * Un exercice tout réglé : quel morceau, quelle partie, où boucler, à quel tempo, avec ou sans attente.
+ * [part] -1 : la partie choisie d'habitude.
+ */
+class Practice(
+    val entryId: String,
+    val start: Double = -1.0,
+    val end: Double = -1.0,
+    val tempo: Double = 1.0,
+    val wait: Boolean = true,
+    val part: Int = -1,
+)

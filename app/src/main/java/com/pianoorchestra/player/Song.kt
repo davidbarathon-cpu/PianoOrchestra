@@ -42,6 +42,22 @@ class Song(
         return lo
     }
 
+    /** Ticks par noire (résolution du fichier). */
+    val ticksPerQuarter: Int get() = tpq
+
+    /** Le temps (secondes) d'un tick MIDI. */
+    fun secondsAt(tick: Long): Double = tickSeconds(tick)
+
+    /** La mesure (comptée depuis 0) qui contient [seconds]. */
+    fun barAt(seconds: Double): Int = (tickAt(seconds) / (tpq.toLong() * beatsPerBar)).toInt()
+
+    /** Le début (secondes) de la mesure [bar] (comptée depuis 0). */
+    fun barStart(bar: Int): Double = tickSeconds(bar.coerceAtLeast(0).toLong() * tpq * beatsPerBar)
+
+    /** Le même morceau avec d'autres parties et événements (version facile…). */
+    fun copyWith(newParts: List<Part>, newEvents: List<SongEvent>): Song =
+        Song(newParts, newEvents, duration, tempos, beatsPerBar, name, sections, tpq, tickSeconds).also { it.chords = chords }
+
     class Section(val name: String, val start: Double, val end: Double)
     class Chord(val time: Double, val name: String)
 

@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Computer
@@ -178,7 +179,9 @@ private fun GoldButton(text: String, onClick: () -> Unit) {
 
 @Composable
 private fun ExtraLinks(wide: Boolean, onOpen: (Screen) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        GlassPill(stringResource(R.string.lessons_title), Icons.Rounded.School) { onOpen(Screen.LESSONS) }
         GlassPill(stringResource(if (wide) R.string.exchange_title else R.string.exchange_short), Icons.Rounded.Computer) { onOpen(Screen.EXCHANGE) }
         GlassPill(stringResource(if (wide) R.string.catalog_title else R.string.catalog_short), Icons.Rounded.CloudDownload) { onOpen(Screen.CATALOG) }
     }

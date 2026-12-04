@@ -72,6 +72,23 @@ class SongPlayer : Sequencer {
     private var sampleRate = 48000
     private val playedAt = LongArray(128) { Long.MIN_VALUE / 2 }
 
+    // le bilan du passage en cours (ce qu'elle a joué, les attentes)
+    private val takePlayed = ArrayList<DoubleArray>()
+    private val takeWaits = ArrayList<DoubleArray>()
+    private var passStart = 0.0
+    private var passFrames = 0L
+    private var waitSince = -1L
+    private var waitAt = 0.0
+
+    private val _report = MutableStateFlow<Report?>(null)
+    /** Le bilan du dernier passage joué (null : rien à montrer). */
+    val report: StateFlow<Report?> = _report
+    fun clearReport() { _report.value = null }
+    /** Pour les captures d'écran : un bilan d'exemple. */
+    fun showReport(r: Report) { _report.value = r }
+    /** Appelé (hors fil audio) à chaque bilan, pour le garder dans les progrès. */
+    @Volatile var onReport: ((Report) -> Unit)? = null
+
     // enregistrement
     private var recording = false
     private var recStart = 0.0
@@ -193,6 +210,7 @@ class SongPlayer : Sequencer {
             val kind = m[0] and 0xF0
             if (kind == 0x90 && m[2] > 0) {
                 playedAt[m[1]] = clockFrames
+                if (playing && userPart >= 0 && t >= startAt - 0.5) takePlayed.add(doubleArrayOf(t, m[1].toDouble()))
                 if (follow && playing && userPart >= 0) followNote(m[1])
             }
             if (recording && playing && t >= recStart) recEvents.add(MidiWriter.Event(t - recStart, m[0], m[1], m[2]))
@@ -205,6 +223,8 @@ class SongPlayer : Sequencer {
         if (wf != null) {
             if (wf.all { clockFrames - playedAt[it] < sampleRate * 3L / 4 }) {
                 waitingFor = null
+                if (waitSince >= 0) takeWaits.add(doubleArrayOf(waitAt, (clockFrames - waitSince).toDouble() / sampleRate))
+                waitSince = -1
                 publish(force = true)
             } else {
                 publish()
@@ -238,6 +258,8 @@ class SongPlayer : Sequencer {
                         checkedUntil = j - 1
                         tEnd = maxOf(t, e.time + grace)
                         waitingFor = group.toIntArray()
+                        waitSince = clockFrames
+                        waitAt = e.time
                         _guide.value = group.toSet()
                     }
                     break
@@ -262,6 +284,7 @@ class SongPlayer : Sequencer {
             loops++
             if (progressive && tempo < 1.0) tempo = minOf(1.0, tempo + 0.05)
             if (recording) finishRecording()            // une prise par tour de boucle
+            finishPass()
             stopNotes(synth)
             jumpTo(synth, loopA)
             publish(force = true)
@@ -367,6 +390,9 @@ class SongPlayer : Sequencer {
         checkedUntil = target - 1
         java.util.Arrays.fill(guideNotes, false)
         refreshGuide()
+        takePlayed.clear(); takeWaits.clear(); waitSince = -1
+        passStart = from
+        passFrames = clockFrames
     }
 
     private fun startNow(synth: Synth, from: Double) {
@@ -394,11 +420,39 @@ class SongPlayer : Sequencer {
     private fun stopNow(synth: Synth) {
         stopNotes(synth)
         if (recording) finishRecording()
+        if (playing) finishPass()
         playing = false
         waitingFor = null
         if (t < startAt) t = startAt
         java.util.Arrays.fill(guideNotes, false)
         refreshGuide()
+    }
+
+    /** Fin d'un passage : on compare ce qu'elle a joué à sa partie, hors du fil audio. */
+    private fun finishPass() {
+        val s = song ?: return
+        val end = t.coerceAtMost(s.duration)
+        if (userPart < 0 || end - passStart < 4.0 || takePlayed.size < 3) { takePlayed.clear(); takeWaits.clear(); return }
+        val expected = ArrayList<DoubleArray>()
+        var k = s.indexAt(passStart)
+        while (k < s.events.size && s.events[k].time < end) {
+            val e = s.events[k]
+            if ((e.status and 0xF0) == 0x90 && e.d2 > 0 && e.time >= passStart && isUser(e)) expected.add(doubleArrayOf(e.time, tp(e).toDouble()))
+            k++
+        }
+        val played = ArrayList(takePlayed)
+        val waits = ArrayList(takeWaits)
+        takePlayed.clear(); takeWaits.clear()
+        val start = passStart
+        val tempoNow = tempo
+        val waited = waitMode || waits.isNotEmpty()
+        val hand = hands.hand
+        val seconds = (clockFrames - passFrames).toDouble() / sampleRate
+        Thread {
+            val r = runCatching { Grader.grade(s, expected, played, waits, start, end, tempoNow, waited, hand, seconds) }.getOrNull() ?: return@Thread
+            _report.value = r
+            onReport?.invoke(r)
+        }.start()
     }
 
     /** L'enregistrement : la prise de Bermet + l'orchestre de la même période, dans un fichier MIDI. */

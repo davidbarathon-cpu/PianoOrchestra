@@ -79,7 +79,33 @@ class SongLibrary(private val context: Context) {
 
     fun entryFor(f: File?): Entry? = f?.let { file -> imported().firstOrNull { it.file == file } }
 
-    fun all(): List<Entry> = carnets() + imported() + builtIn + builtInScores
+    /** Les leçons et les partitions écrites à la volée : ouvrables comme les autres, mais hors de « Mes morceaux ». */
+    private val extra = java.util.concurrent.ConcurrentHashMap<String, Entry>()
+
+    fun all(): List<Entry> = carnets() + imported() + builtIn + builtInScores + extra.values
+
+    fun register(e: Entry) { extra[e.id] = e }
+
+    /** Les leçons : leur fichier MIDI est écrit dans le cache au premier lancement. */
+    fun registerLessons(cache: File) {
+        val d = File(cache, "lessons").apply { mkdirs() }
+        for (l in com.pianoorchestra.learn.Lessons.all) {
+            val f = File(d, l.id + ".mid")
+            runCatching { f.writeBytes(com.pianoorchestra.learn.Lessons.midi(l)) }
+            register(Entry(l.entryId, l.titleFr, l.titleRu, "Cours", "Урок", file = f))
+        }
+    }
+
+    /** La partition (MusicXML) d'un morceau MIDI, écrite dans le cache. */
+    fun scoreOf(e: Entry, song: Song, lang: String, cache: File): Entry {
+        val d = File(cache, "scores").apply { mkdirs() }
+        val f = File(d, e.id.replace(Regex("[^A-Za-z0-9_.-]"), "_") + ".musicxml")
+        val parts = song.parts.filter { !it.isDrums && it.noteCount > 0 && it.name != com.pianoorchestra.player.Simplify.REST_NAME }.map { it.index }
+        f.writeText(com.pianoorchestra.player.ScoreWriter.musicXml(song, e.title(lang), parts))
+        val entry = Entry("score:" + e.id, e.titleFr, e.titleRu, "Partition", "Ноты", file = f)
+        register(entry)
+        return entry
+    }
 
     /** Le contenu brut d'un morceau (pour la partition). */
     fun bytes(e: Entry): ByteArray = when {
