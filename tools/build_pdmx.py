@@ -63,19 +63,38 @@ PD = {
  "lully": ("J.-B. Lully", "Ж.-Б. Люлли", "baroque"), "daquin": ("L.-C. Daquin", "Л.-К. Дакен", "baroque"), "petzold": ("C. Petzold", "К. Петцольд", "baroque"),
  "monti": ("V. Monti", "В. Монти", "romantique"), "tarrega": ("F. Tárrega", "Ф. Таррега", "romantique"), "pierpont": ("J. Pierpont", "Дж. Пирпонт", "chanson"),
  "badarzewska": ("T. Bądarzewska", "Т. Бондажевская", "romantique"), "oginski": ("M. K. Ogiński", "М. К. Огинский", "romantique"),
+ "kirkpatrick": ("W. J. Kirkpatrick", "У. Дж. Киркпатрик", "hymne"), "sankey": ("I. D. Sankey", "А. Д. Санки", "hymne"), "bradbury": ("W. B. Bradbury", "У. Б. Брэдбери", "hymne"),
+ "doane": ("W. H. Doane", "У. Г. Доун", "hymne"), "lowry": ("R. Lowry", "Р. Лаури", "hymne"), "bliss": ("P. P. Bliss", "Ф. Блисс", "hymne"),
+ "lamb": ("J. Lamb", "Дж. Лэмб", "jazz"), "scott joplin": ("S. Joplin", "С. Джоплин", "jazz"), "james scott": ("J. Scott", "Дж. Скотт", "jazz"),
+ "chabrier": ("E. Chabrier", "Э. Шабрие", "romantique"), "godard": ("B. Godard", "Б. Годар", "romantique"), "moszkowski": ("M. Moszkowski", "М. Мошковский", "romantique"),
+ "paderewski": ("I. Paderewski", "И. Падеревский", "romantique"), "sinding": ("C. Sinding", "К. Синдинг", "romantique"), "macdowell": ("E. MacDowell", "Э. Макдауэлл", "romantique"),
+ "rubinstein": ("A. Rubinstein", "А. Рубинштейн", "romantique"), "leybach": ("I. Leybach", "И. Лейбах", "romantique"), "spindler": ("F. Spindler", "Ф. Шпиндлер", "romantique"),
+ "lange": ("G. Lange", "Г. Ланге", "romantique"), "ellmenreich": ("A. Ellmenreich", "А. Эльменрейх", "romantique"), "durand": ("A. Durand", "О. Дюран", "romantique"),
+ "beyer": ("F. Beyer", "Ф. Бейер", "classique"), "duvernoy": ("J.-B. Duvernoy", "Ж.-Б. Дювернуа", "romantique"), "lemoine": ("H. Lemoine", "А. Лемуан", "romantique"),
+ "hummel": ("J. N. Hummel", "И. Н. Гуммель", "classique"), "dussek": ("J. L. Dussek", "Я. Л. Дусик", "classique"), "salieri": ("A. Salieri", "А. Сальери", "classique"),
+ "cpe bach": ("C. P. E. Bach", "К. Ф. Э. Бах", "baroque"), "buxtehude": ("D. Buxtehude", "Д. Букстехуде", "baroque"), "frescobaldi": ("G. Frescobaldi", "Дж. Фрескобальди", "baroque"),
+ "byrd": ("W. Byrd", "У. Бёрд", "baroque"), "dowland": ("J. Dowland", "Дж. Дауленд", "baroque"), "tartini": ("G. Tartini", "Дж. Тартини", "baroque"),
+ "marcello": ("A. Marcello", "А. Марчелло", "baroque"), "zipoli": ("D. Zipoli", "Д. Циполи", "baroque"), "pergolesi": ("G. B. Pergolesi", "Дж. Б. Перголези", "baroque"),
+ "holst": ("G. Holst", "Г. Холст", "moderne"), "janacek": ("L. Janáček", "Л. Яначек", "moderne"), "smetana": ("B. Smetana", "Б. Сметана", "romantique"),
+ "berlioz": ("H. Berlioz", "Г. Берлиоз", "romantique"), "ponchielli": ("A. Ponchielli", "А. Понкьелли", "romantique"), "mascagni": ("P. Mascagni", "П. Масканьи", "romantique"),
+ "leoncavallo": ("R. Leoncavallo", "Р. Леонкавалло", "romantique"), "humperdinck": ("E. Humperdinck", "Э. Хумпердинк", "romantique"), "reger": ("M. Reger", "М. Регер", "moderne"),
+ "busoni": ("F. Busoni", "Ф. Бузони", "moderne"), "lyapunov": ("S. Liapounov", "С. Ляпунов", "romantique"), "taneyev": ("S. Taneïev", "С. Танеев", "romantique"),
+ "ippolitov": ("M. Ippolitov-Ivanov", "М. Ипполитов-Иванов", "romantique"), "grechaninov": ("A. Gretchaninov", "А. Гречанинов", "moderne"), "medtner": ("N. Medtner", "Н. Метнер", "moderne"),
 }
 # des noms trop courants pour être reconnus seuls dans un titre : il faut les trouver dans le champ compositeur
-COMPOSER_ONLY = {"field", "foster", "franck", "weber", "monti", "schmitt", "cui", "heller", "strauss", "bach"}
+COMPOSER_ONLY = {"field", "foster", "franck", "weber", "monti", "schmitt", "cui", "heller", "strauss", "bach", "lamb", "lange", "durand", "bliss", "lowry", "byrd", "beyer", "godard", "holst"}
 TRAD = re.compile(r"\b(traditional|trad|traditionnel|folk song|folksong|chanson populaire|anonymous|anon|narodnaya|unknown 1[5-8]\d\d)\b")
 TRAD_TITLES = re.compile(r"\b(kalinka|korobeiniki|korobushka|ochi chornye|dark eyes|kalinka malinka|greensleeves|scarborough fair|danny boy|amazing grace|auld lang syne|silent night|stille nacht|jingle bells|o tannenbaum|frere jacques|au clair de la lune|a la claire fontaine|sakura|el condor|la cucaracha|santa lucia|o sole mio|swan lake|the entertainer|fur elise|canon in d|ave maria|ode to joy|minuet in g|greensleeve|londonderry|cielito lindo|la paloma|hava nagila|tumbalalaika)\b")
 # jamais : films, jeux, anime, chansons récentes (même marquées domaine public par celui qui les a mises en ligne)
 BANNED = re.compile(r"\b(soundtrack|film|movie|anime|video ?game|videogame|game|ost|disney|ghibli|hisaishi|zimmer|einaudi|tiersen|yiruma|williams|morricone|shore|howard|kpop|k pop|pop|rock|metal|undertale|minecraft|pokemon|zelda|mario|naruto|marvel|star wars|harry potter|interstellar|titanic|frozen|coldplay|adele|beatles|queen|taylor|swift|elvis|abba|lennon|sheeran|bts|toby fox|nintendo|cover|meme)\b")
 
-PIANO_WORDS = ("piano", "klavier", "pianoforte", "фортепиано", "rhodes", "keyboard", "grand", "0")
+PIANO_WORDS = ("piano", "klavier", "pianoforte", "фортепиано", "keyboard")
 def piano_only(row):
+    # les pistes sont données par leur programme General MIDI (0 à 4 : les pianos), parfois par leur nom
     tracks = [t.strip().lower() for t in re.split(r"[-,;|]", row.get("tracks") or "") if t.strip()]
     n = int(float(row.get("n_tracks") or 0) or len(tracks))
-    return 1 <= n <= 2 and bool(tracks) and all(any(w == t or w in t for w in PIANO_WORDS) for t in tracks)
+    def is_piano(t): return int(t) in range(0, 5) if t.isdigit() else any(w in t for w in PIANO_WORDS)
+    return 1 <= n <= 2 and bool(tracks) and all(is_piano(t) for t in tracks)
 
 def truthy(v): return str(v).strip().lower() in ("true", "1", "yes")
 
@@ -123,7 +142,7 @@ with open(CSV, newline="", encoding="utf-8") as f:
         stage["auteur libre (" + kind + ")"] += 1
         fav = int(num(row.get("n_favorites"))); views = int(num(row.get("n_views")))
         rating = num(row.get("rating"))
-        if kind == "orig" and (fav < 15 or (rating and rating < 4.2)): continue      # les créations : seulement les plus aimées
+        if kind == "orig" and (fav < 6 or (rating and rating < 4.0)): continue       # les créations : seulement les plus aimées
         if rating and rating < 3.6: continue
         score = fav * 3 + views / 200 + rating * 20 + (40 if kind == "pd" else 0)
         stage["bien aimé"] += 1
@@ -133,13 +152,19 @@ with open(CSV, newline="", encoding="utf-8") as f:
 
 # les meilleures, avec des parts pour chaque sorte (classique, traditionnel, créations)
 rows.sort(key=lambda r: -r["score"])
-quota = {"pd": int(LIMIT * 0.72), "trad": int(LIMIT * 0.16), "orig": int(LIMIT * 0.12)}
+quota = {"pd": int(LIMIT * 0.55), "trad": int(LIMIT * 0.30), "orig": int(LIMIT * 0.15)}
 seen = set(); chosen = []
 for r in rows:
     k = r["kind"]
     key = (norm(r["title"])[:40], r["who"][0])
     if quota[k] <= 0 or key in seen: continue
     seen.add(key); quota[k] -= 1; chosen.append(r)
+# s'il reste de la place (pas assez de classique), on complète avec les meilleurs des autres
+for r in rows:
+    if len(chosen) >= LIMIT: break
+    key = (norm(r["title"])[:40], r["who"][0])
+    if key in seen: continue
+    seen.add(key); chosen.append(r)
 print("étapes :", dict(stage), file=sys.stderr)
 print(f"candidats {len(rows)}, gardés {len(chosen)}", file=sys.stderr)
 
