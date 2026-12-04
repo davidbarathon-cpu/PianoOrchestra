@@ -815,14 +815,15 @@ private fun MixerRow(
 ) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .background(if (isUser) Po.Gold.copy(alpha = 0.12f) else Po.CardHigh.copy(alpha = 0.5f))
+            .background(if (isUser) Po.Gold.copy(alpha = 0.14f) else Po.Night.copy(alpha = 0.55f))
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // le numéro de la piste, qui s'allume quand elle joue
             Box(
                 Modifier.size(30.dp).clip(CircleShape)
-                    .background(if (active && heard) Po.Teal else if (active) Po.Gold.copy(alpha = 0.6f) else Po.Card),
+                    .background(if (active && heard) Po.Teal else if (active) Po.Gold.copy(alpha = 0.6f) else Po.Night)
+                    .border(1.dp, if (active) androidx.compose.ui.graphics.Color.Transparent else Po.Stroke, CircleShape),
                 contentAlignment = Alignment.Center
             ) { Text("$number", color = if (active) Po.Night else Po.Muted, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
             Spacer(Modifier.width(10.dp))
@@ -835,9 +836,10 @@ private fun MixerRow(
             if (canPlay) {
                 Spacer(Modifier.width(6.dp))
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(if (isUser) Po.Gold else Po.Card).clickable(onClick = onPlay),
+                    Modifier.size(40.dp).clip(CircleShape).background(if (isUser) Po.Gold else androidx.compose.ui.graphics.Color.Transparent)
+                        .border(1.dp, if (isUser) Po.Gold else Po.Stroke, CircleShape).clickable(onClick = onPlay),
                     contentAlignment = Alignment.Center
-                ) { Icon(Icons.Rounded.Piano, stringResource(R.string.i_play), tint = if (isUser) Po.Night else Po.Muted, modifier = Modifier.size(22.dp)) }
+                ) { Icon(Icons.Rounded.Piano, stringResource(R.string.i_play), tint = if (isUser) Po.Night else Po.Text, modifier = Modifier.size(22.dp)) }
             }
             Spacer(Modifier.width(6.dp))
             MixButton("M", muted && !isUser, Po.Danger, enabled = !isUser) { onMute(!muted) }
@@ -856,7 +858,8 @@ private fun MixerRow(
 private fun MixButton(text: String, on: Boolean, color: androidx.compose.ui.graphics.Color, enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
-            .background(if (on) color else Po.Card)
+            .background(if (on) color else androidx.compose.ui.graphics.Color.Transparent)
+            .border(1.dp, if (on) color else Po.Stroke, RoundedCornerShape(10.dp))
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) { Text(text, color = if (on) Po.Night else if (enabled) Po.Text else Po.Stroke, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
@@ -868,7 +871,12 @@ private fun trackTitle(p: Part): String = cleanTrackName(p.name) ?: partLabel(p)
 
 /** Sous le nom : l'instrument (« Guitare », « Batterie »…), quand le nom vient du fichier. */
 @Composable
-private fun trackSub(p: Part): String? = if (cleanTrackName(p.name) != null) partLabel(p) else null
+private fun trackSub(p: Part): String? {
+    val name = cleanTrackName(p.name) ?: return null
+    val fam = partLabel(p)
+    // « Basse » sous « Basse » n'apprend rien
+    return if (name.lowercase().contains(fam.lowercase()) || fam.lowercase().contains(name.lowercase())) null else fam
+}
 
 /** « Mélodie · Flûte », « Basse », « Batterie »… dans la langue choisie. */
 @Composable
