@@ -101,11 +101,18 @@ def truthy(v): return str(v).strip().lower() in ("true", "1", "yes")
 def fix(t):
     """Des titres mal décodés (« Ã© » pour « é ») : on les répare quand c'est possible."""
     t = (t or "").strip()
-    try:
-        u = t.encode("latin-1").decode("utf-8")
-        return u if u != t else t
-    except (UnicodeEncodeError, UnicodeDecodeError):
-        return t
+    for enc in ("latin-1", "cp1252"):
+        try:
+            u = t.encode(enc).decode("utf-8")
+            if u != t: return u
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            pass
+    # irréparable : on enlève les morceaux brouillés (« ÐÐÐ½ÐµÑ ») et les parenthèses vides qui restent
+    if re.search(r"[ÃÐÑÂ][\x80-\xff\u0100-\u024f]", t):
+        t = re.sub(r"\S*[ÃÐÑÂ][\x80-\xff\u0100-\u024f]\S*", "", t)
+        t = re.sub(r"\(\s*\)|\[\s*\]|\s+/\s*$|^\s*/\s+", "", t)
+        t = re.sub(r"\s{2,}", " ", t).strip(" -/")
+    return t
 
 def readable(t):
     """Un titre lisible : lettres latines ou cyrilliques, pas de bouillie."""
