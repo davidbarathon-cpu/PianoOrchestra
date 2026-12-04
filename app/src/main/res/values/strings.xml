@@ -367,4 +367,11 @@
     <string name="home_stage_line">L’orchestre est assis. Il n’attend que toi.</string>
     <string name="home_choose">Choisir un morceau</string>
     <string name="stop_music">Arrêter la musique</string>
+    <!-- familles de styles -->
+    <string name="family_soft">Doux</string>
+    <string name="family_groove">Entraînant</string>
+    <string name="family_dance">Danses</string>
+    <string name="family_jazz">Jazz et blues</string>
+    <string name="auto_vary">Le groupe varie tout seul</string>
+    <string name="auto_vary_sub">Toutes les 8 mesures, un break puis une autre façon de jouer (%1$d dans ce style).</string>
 </resources>

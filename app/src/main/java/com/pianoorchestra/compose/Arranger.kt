@@ -17,7 +17,7 @@ object Arranger {
     class Result(val midi: ByteArray, val planJson: String, val seconds: Double)
 
     private const val MEL = 0; private const val PIANO = 1; private const val BASS = 2; private const val PAD = 3
-    private const val GTR = 4; private const val DRUMS = 9
+    private const val GTR = 4; private const val LAYER = 5; private const val DRUMS = 9
 
     fun render(plan: Plan): Result {
         val style = Style.byId(plan.style)
@@ -62,7 +62,12 @@ object Arranger {
             val compJeu = jeu(part, 2)
             val drumJeu = jeu(part, 3)
             val next = plan.parts.getOrNull(pi + 1)
-            val variation = if (part.energy >= 3) 1 else 0
+            // la façon de jouer de la batterie : un groove calme ou fort du style, tiré au sort pour ce type de partie
+            val loudPart = part.energy >= 3
+            val pool = if (loudPart) style.loudGrooves else style.calmGrooves
+            val variation = pool[drumJeu % pool.size]
+            val bassIdx = bassJeu + (if (loudPart) 1 else 0)
+            val compIdx = compJeu + (if (loudPart) 1 else 0)
             for (b in 0 until part.bars) {
                 val barStart = t0 + b * beats * beat
                 curBar = barStart
@@ -84,8 +89,7 @@ object Arranger {
                             if (s == 0) on(DRUMS, t, Style.KICK, 70, 0.2)
                             if (s % 4 == 0) on(DRUMS, t, if (plan.style == "jazz") Style.RIDE else Style.HAT, 45, 0.2)
                         } else {
-                            val dv = if (drumJeu == 2 && part.energy == 2) 1 - variation else variation
-                            for ((inst, pat) in style.drums[dv]) {
+                            for ((inst, pat) in style.drumsAt(variation)) {
                                 if (s >= pat.length) continue
                                 val vel = when (pat[s]) { 'X' -> 118; 'x' -> 90; 'o' -> 55; else -> 0 }
                                 if (vel > 0) on(DRUMS, t, inst, vel - (3 - part.energy) * 8, 0.2)
@@ -99,13 +103,13 @@ object Arranger {
                             if (s == 0 || (chords.size > 1 && s == style.steps / 2)) on(BASS, t, bassNote(c, slashBass, 'R', b), 85, beat * beats / chords.size * 0.95)
                         } else if (bassJeu == 2 && beats == 4) {
                             // la basse se cale sur la grosse caisse
-                            val kick = style.drums[variation][Style.KICK] ?: ""
+                            val kick = style.drumsAt(variation)[Style.KICK] ?: ""
                             if (s < kick.length && kick[s] != '.') {
                                 var len = 1
                                 while (s + len < style.steps && (s + len >= kick.length || kick[s + len] == '.') && len < 8) len++
                                 on(BASS, t, bassNote(c, slashBass, if (s == 0) 'R' else if (s >= 8) '5' else 'R', b), 92 + part.energy * 4, stepDur * len * 0.9)
                             }
-                        } else for ((st, deg, len) in style.bass[if (bassJeu == 1) 1 - variation else variation]) if (st == s) {
+                        } else for ((st, deg, len) in style.bassAt(bassIdx)) if (st == s) {
                             on(BASS, t, bassNote(c, slashBass, deg, b), 92 + part.energy * 4, stepDur * len * 0.92)
                         }
                     }
@@ -122,7 +126,7 @@ object Arranger {
                                 val line = listOf(v.first() - 12) + v + v.drop(1).reversed()
                                 on(ch, t, line[(s / 2) % line.size], 64 + part.energy * 4, stepDur * 3)
                             }
-                        } else for ((st, len) in style.comp[if (compJeu == 1) 1 - variation else variation]) if (st == s) {
+                        } else for ((st, len) in style.compAt(compIdx)) if (st == s) {
                             val dur = stepDur * len * 0.9
                             when (style.compMode) {
                                 Style.CompMode.CHORD -> for (v in led(ch, c, 55, true)) on(ch, t, v, 70 + part.energy * 5, dur)
@@ -141,6 +145,10 @@ object Arranger {
                         }
                         // quand la guitare accompagne, le piano de Bermet joue les accords (blanches)
                         if (!pianoIsComp && (s == 0 || s == style.steps / 2)) for (v in led(PIANO, c, 57, true)) on(PIANO, t, v, 66, beat * beats / 2 * 0.95)
+                    }
+                    // les cuivres (ou les cors) dans les parties fortes
+                    if (loudPart && part.comp && style.layerProgram >= 0) for ((st, len) in style.layer) if (st == s) {
+                        for (v in led(LAYER, c, 62, false)) on(LAYER, t, v, 82, stepDur * len * 0.85)
                     }
                     // nappe
                     if (part.pad && (s == 0 || (chords.size > 1 && s == style.steps / 2))) {
@@ -200,9 +208,11 @@ object Arranger {
         }
         for (l in ev.values) l.sortBy { it.time }
         val programs = mapOf(MEL to plan.melodyProgram, PIANO to 0, BASS to style.bassProgram, PAD to (if (style.padProgram >= 0) style.padProgram else 48),
-            GTR to style.compProgram, DRUMS to 0)
-        val names = mapOf(MEL to "Mélodie", PIANO to "Piano", BASS to "Basse", PAD to "Nappe", GTR to "Guitare", DRUMS to "Batterie")
-        val tracks = listOf(MEL, PIANO, BASS, GTR, PAD, DRUMS).mapNotNull { ch ->
+            GTR to style.compProgram, LAYER to maxOf(style.layerProgram, 61), DRUMS to 0)
+        val compName = when (style.compProgram) { in 24..31 -> "Guitare"; in 16..23 -> "Orgue"; in 4..7 -> "Piano électrique"; in 40..55 -> "Cordes"; in 80..95 -> "Synthé"; else -> "Accompagnement" }
+        val names = mapOf(MEL to "Mélodie", PIANO to "Piano", BASS to "Basse", PAD to "Nappe", GTR to compName,
+            LAYER to (if (style.layerProgram in 56..59 || style.layerProgram == 61) "Cuivres" else "Cors"), DRUMS to "Batterie")
+        val tracks = listOf(MEL, PIANO, BASS, GTR, LAYER, PAD, DRUMS).mapNotNull { ch ->
             val e = ev[ch] ?: return@mapNotNull null
             MidiWriter.Track(names.getValue(ch), ch, programs.getValue(ch), e)
         }
@@ -241,6 +251,9 @@ object Arranger {
             '8' -> 36 + c.root + 12
             'A' -> if (bar % 2 == 0) root else 36 + c.root + fifth - 12
             'C' -> 36 + c.root - 1
+            '2' -> 36 + c.root + 2
+            '6' -> 36 + c.root + if (c.isMinor) 8 else 9
+            '7' -> 36 + c.root + if (11 in c.intervals) 11 else 10
             else -> root
         }
         return if (n > 50) n - 12 else if (n < 28) n + 12 else n

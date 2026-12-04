@@ -61,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pianoorchestra.App
+import com.pianoorchestra.band.Style
 import com.pianoorchestra.R
 import com.pianoorchestra.compose.Arranger
 import com.pianoorchestra.compose.Plan
@@ -70,18 +71,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Le nom du style d'une composition, en français ou en russe. */
-private fun composerStyle(id: String, lang: String): String {
-    val ru = lang == "ru"
-    return when (id) {
-        "pop" -> if (ru) "Поп" else "Pop"
-        "ballade" -> if (ru) "Баллада" else "Ballade"
-        "rock" -> if (ru) "Рок" else "Rock"
-        "valse" -> if (ru) "Вальс" else "Valse"
-        "bossa" -> if (ru) "Босса-нова" else "Bossa nova"
-        "jazz" -> if (ru) "Джаз" else "Jazz"
-        else -> id.replaceFirstChar { it.uppercase() }
-    }
-}
+private fun composerStyle(id: String, lang: String): String =
+    if (id in Style.IDS) Style.byId(id).name(lang) else id.replaceFirstChar { it.uppercase() }
 
 /** Couleur de chaque type de partie, dans la structure du morceau. */
 private fun partColor(type: String): Color = when (type) {

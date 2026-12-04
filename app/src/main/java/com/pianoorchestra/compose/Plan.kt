@@ -83,7 +83,7 @@ data class Plan(
         fun fromMap(m: Map<*, *>): Plan {
             fun num(v: Any?, d: Double) = (v as? Number)?.toDouble() ?: (v as? String)?.toDoubleOrNull() ?: d
             fun bool(v: Any?, d: Boolean) = v as? Boolean ?: d
-            val style = (m["style"] as? String)?.lowercase()?.let { s -> STYLE_IDS.firstOrNull { s.startsWith(it) } } ?: "pop"
+            val style = (m["style"] as? String)?.lowercase()?.let { s -> STYLE_IDS.firstOrNull { s == it } ?: STYLE_IDS.firstOrNull { s.startsWith(it) } } ?: "pop"
             val parts = (m["sections"] as? List<*>).orEmpty().mapNotNull { x ->
                 val s = x as? Map<*, *> ?: return@mapNotNull null
                 val bars = num(s["mesures"], 8.0).toInt().coerceIn(1, 32)
@@ -110,6 +110,6 @@ data class Plan(
             )
         }
 
-        val STYLE_IDS = listOf("pop", "ballade", "rock", "valse", "bossa", "jazz")
+        val STYLE_IDS: List<String> get() = com.pianoorchestra.band.Style.IDS
     }
 }

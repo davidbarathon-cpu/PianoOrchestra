@@ -55,9 +55,9 @@ import com.pianoorchestra.R
 import com.pianoorchestra.band.Band
 import com.pianoorchestra.band.Style
 
-private val STYLE_NAMES = mapOf(
-    "pop" to R.string.style_pop, "ballade" to R.string.style_ballade, "rock" to R.string.style_rock,
-    "valse" to R.string.style_valse, "bossa" to R.string.style_bossa, "jazz" to R.string.style_jazz,
+/** Les familles de styles, à l'écran. */
+private val FAMILY_NAMES = mapOf(
+    "doux" to R.string.family_soft, "rythme" to R.string.family_groove, "danse" to R.string.family_dance, "jazz" to R.string.family_jazz,
 )
 
 /** Jeu libre : Bermet joue des accords de la main gauche, le groupe suit dans le style choisi. */
@@ -127,7 +127,7 @@ fun FreePlayScreen(app: App, lang: String, onBack: () -> Unit, onIdea: () -> Uni
                             }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            BigButton("${stringResource(R.string.variation)} ${if (st.variation == 0) "A" else "B"}", null) { app.band.variation() }
+                            BigButton("${stringResource(R.string.variation)} ${'A' + st.variation}", null) { app.band.variation() }
                             BigButton(stringResource(R.string.ending), if (st.ending) Po.Danger else null) { app.band.ending() }
                             RecordButton(st.recording, st.recordSeconds) { app.toggleComposition() }
                         }
@@ -155,11 +155,17 @@ fun FreePlayScreen(app: App, lang: String, onBack: () -> Unit, onIdea: () -> Uni
                     Panel(Modifier.fillMaxWidth()) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             SectionTitle(stringResource(R.string.styles))
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                for (s in Style.ALL) {
-                                    Chip(stringResource(STYLE_NAMES[s.id] ?: R.string.style_pop), selected = st.style == s.id) { app.band.setStyle(s.id) }
+                            // les styles, rangés par familles
+                            for (fam in Style.FAMILIES) {
+                                Text(stringResource(FAMILY_NAMES[fam] ?: R.string.family_soft), color = Po.Muted, fontSize = 14.sp,
+                                    modifier = Modifier.padding(top = 2.dp))
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for (s in Style.ALL.filter { it.family == fam }) {
+                                        Chip(s.name(lang), selected = st.style == s.id) { app.band.setStyle(s.id) }
+                                    }
                                 }
                             }
+                            SwitchRow(stringResource(R.string.auto_vary), stringResource(R.string.auto_vary_sub, st.grooves), st.autoVary) { app.band.setAutoVary(it) }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(stringResource(R.string.tempo), color = Po.Text, fontSize = 20.sp, modifier = Modifier.weight(1f))
                                 Text(stringResource(R.string.bpm_value, (tempoDrag ?: st.bpm.toFloat()).toInt()), color = Po.Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)

@@ -30,13 +30,27 @@ object Composer {
 
     private fun norm(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
 
+    // du plus précis au plus général : « valse musette » avant « valse », « blues » avant « jazz »…
     private val STYLE_WORDS = listOf(
+        "musette" to listOf("musette", "мюзет", "accordeon", "аккордеон", "guinguette", "bal populaire"),
         "valse" to listOf("valse", "waltz", "вальс", "3/4", "trois temps"),
-        "bossa" to listOf("bossa", "босса", "samba", "самба", "bresil", "latin", "латин"),
-        "jazz" to listOf("jazz", "джаз", "swing", "свинг", "blues", "блюз"),
+        "tango" to listOf("tango", "танго"),
+        "latin" to listOf("salsa", "сальса", "latin", "латин", "cuba", "куб", "mambo", "мамбо", "cha cha", "ча-ча"),
+        "bossa" to listOf("bossa", "босса", "samba", "самба", "bresil", "бразил"),
+        "blues" to listOf("blues", "блюз", "boogie", "буги", "shuffle", "шаффл"),
+        "gospel" to listOf("gospel", "госпел", "eglise", "церк", "spiritual", "спиричуэл"),
+        "soul" to listOf("soul", "соул", "rnb", "r&b", "motown", "мотаун"),
+        "funk" to listOf("funk", "фанк", "groove", "грув"),
+        "jazz" to listOf("jazz", "джаз", "swing", "свинг"),
+        "reggae" to listOf("reggae", "регги", "jamaique", "ямайк"),
+        "country" to listOf("country", "кантри", "western", "вестерн", "cowboy", "ковбо"),
+        "disco" to listOf("disco", "диско", "synth", "синт", "electro", "электро", "annees 80", "80-х", "dance", "танцевальн"),
+        "cinema" to listOf("film", "кино", "фильм", "cinema", "epique", "эпич", "orchestr", "оркестр", "heroi", "героич"),
+        "folk" to listOf("folk", "фолк", "acoustique", "акустич", "guitare seche", "feu de camp", "костер"),
+        "rockfm" to listOf("stade", "стадион", "hymne rock", "rock fm"),
         "rock" to listOf("rock", "рок", "metal", "метал", "hard", "punk", "панк", "guitare", "гитар"),
-        "ballade" to listOf("ballade", "ballad", "баллад", "lent", "slow", "медлен", "douce", "doux", "нежн", "romant", "романт", "film", "кино", "фильм", "cinema"),
-        "pop" to listOf("pop", "поп", "variete", "эстрад", "dance", "danse", "танц"),
+        "ballade" to listOf("ballade", "ballad", "баллад", "lent", "slow", "медлен", "douce", "doux", "нежн", "romant", "романт"),
+        "pop" to listOf("pop", "поп", "variete", "эстрад", "danse", "танц"),
     )
     private val MOOD_WORDS = listOf(
         Mood.SAD to listOf("triste", "melancol", "nostalg", "sad", "груст", "печал", "тоск", "ностальг", "pluie", "дожд"),
@@ -107,7 +121,34 @@ object Composer {
     private class Grid(val degrees: List<String>)
 
     /** Grilles de 4 mesures, par style et par mode : (couplet, refrain, pont). */
-    private fun grids(style: String, minor: Boolean): Triple<List<String>, List<String>, List<String>> = when {
+    private fun grids(style0: String, minor: Boolean): Triple<List<String>, List<String>, List<String>> {
+        // les styles proches partagent leurs grilles
+        val style = when (style0) { "musette" -> "valse"; "rockfm" -> "rock"; "cinema" -> "ballade"; "folk" -> "pop"; else -> style0 }
+        return grids2(style, minor)
+    }
+
+    private fun grids2(style: String, minor: Boolean): Triple<List<String>, List<String>, List<String>> = when {
+        // le blues : couplet + refrain + pont forment les 12 mesures
+        style == "blues" && !minor -> Triple(listOf("17", "47", "17", "17"), listOf("47", "47", "17", "17"), listOf("57", "47", "17", "57"))
+        style == "blues" -> Triple(listOf("1m7", "4m7", "1m7", "1m7"), listOf("4m7", "4m7", "1m7", "1m7"), listOf("67", "57", "1m7", "57"))
+        style == "gospel" && !minor -> Triple(listOf("1", "4/1", "1/3", "4"), listOf("4", "1/3", "2m7", "57"), listOf("6m", "5/7", "4", "5"))
+        style == "soul" && !minor -> Triple(listOf("1maj7", "4maj7", "3m7", "6m7"), listOf("2m7", "3m7", "4maj7", "57"), listOf("4maj7", "3m7", "2m7", "57"))
+        style in setOf("soul", "gospel") -> Triple(listOf("1m7", "4m7", "1m7", "57"), listOf("6maj7", "7", "3maj7", "57"), listOf("4m7", "57", "1m7", "57"))
+        style == "funk" && !minor -> Triple(listOf("17", "17", "47", "17"), listOf("47", "47", "17", "57"), listOf("6m7", "2m7", "57", "57"))
+        style == "funk" -> Triple(listOf("1m7", "1m7", "4m7", "1m7"), listOf("4m7", "4m7", "1m7", "57"), listOf("6maj7", "57", "1m7", "1m7"))
+        style == "reggae" && !minor -> Triple(listOf("1", "4", "5", "4"), listOf("6m", "4", "1", "5"), listOf("2m", "5", "1", "6m"))
+        style == "reggae" -> Triple(listOf("1m", "4m", "1m", "5m"), listOf("6", "7", "1m", "1m"), listOf("4m", "5m", "6", "7"))
+        style == "country" && !minor -> Triple(listOf("1", "4", "5", "1"), listOf("4", "1", "5", "1"), listOf("6m", "4", "1", "5"))
+        style == "disco" && !minor -> Triple(listOf("1", "3m", "6m", "4"), listOf("4", "5", "3m", "6m"), listOf("2m", "5", "1", "1"))
+        style == "disco" -> Triple(listOf("1m", "6", "7", "1m"), listOf("4m", "7", "3", "6"), listOf("6", "7", "5", "5"))
+        style == "latin" && !minor -> Triple(listOf("1", "4", "57", "1"), listOf("2m7", "57", "1", "6m"), listOf("4", "57", "3m7", "6m7"))
+        style == "latin" -> Triple(listOf("1m", "4m", "57", "1m"), listOf("4m", "7", "3", "57"), listOf("6", "2m7b5", "57", "1m"))
+        style == "tango" && !minor -> Triple(listOf("1", "57", "57", "1"), listOf("4", "1", "57", "1"), listOf("6m", "3", "6m", "57"))
+        style == "tango" -> Triple(listOf("1m", "1m", "57", "57"), listOf("4m", "1m", "57", "1m"), listOf("6", "2m7b5", "57", "1m"))
+        else -> grids3(style, minor)
+    }
+
+    private fun grids3(style: String, minor: Boolean): Triple<List<String>, List<String>, List<String>> = when {
         style == "jazz" && !minor -> Triple(listOf("1maj7", "6m7", "2m7", "57"), listOf("2m7", "57", "1maj7", "4maj7"), listOf("3m7", "67", "2m7", "57"))
         style == "jazz" -> Triple(listOf("1m7", "4m7", "2m7b5", "57"), listOf("1m7", "6maj7", "2m7b5", "57"), listOf("4m7", "7", "3maj7", "57"))
         style == "bossa" && !minor -> Triple(listOf("1maj7", "2m7", "3m7", "4maj7"), listOf("2m7", "57", "1maj7", "6m7"), listOf("4maj7", "4m6", "3m7", "6m7"))
@@ -200,18 +241,22 @@ object Composer {
         val fr = listOf("Lumière d'hiver", "Le chemin du soir", "Danse des étoiles", "Nuit de velours", "Matin clair",
             "Le jardin secret", "Horizon", "Fleur de neige", "Rêverie", "Vent du sud", "Bleu Paris", "Les tilleuls",
             "Pluie d'été", "La lettre", "Les montagnes", "Au bord de l'eau", "Premier flocon")
-        val frStyle = mapOf("valse" to "Valse", "ballade" to "Ballade", "bossa" to "Bossa", "jazz" to "Blues", "rock" to "Rock", "pop" to "Chanson")
+        val frStyle = mapOf("valse" to "Valse", "ballade" to "Ballade", "bossa" to "Bossa", "jazz" to "Blues", "rock" to "Rock", "pop" to "Chanson",
+            "musette" to "Valse", "tango" to "Tango", "latin" to "Salsa", "blues" to "Blues", "gospel" to "Chant", "soul" to "Soul", "funk" to "Funk",
+            "reggae" to "Reggae", "country" to "Ballade", "disco" to "Danse", "cinema" to "Thème", "folk" to "Chanson", "rockfm" to "Hymne")
         val frImg = (if (minor) listOf("de la pluie", "d'automne", "du soir", "des adieux", "de la lune", "des brumes", "de minuit", "des souvenirs")
             else listOf("du matin", "des neiges", "du printemps", "des étoiles", "du jardin", "de la mer", "du dimanche", "des lumières"))
         val rus = listOf("Зимний свет", "Вечерняя дорога", "Танец звёзд", "Бархатная ночь", "Ясное утро", "Тайный сад",
             "Горизонт", "Снежный цветок", "Мечта", "Южный ветер", "Синий Париж", "Летний дождь", "Письмо", "Горы",
             "У воды", "Первый снег", "Липы")
-        val ruStyle = mapOf("valse" to "Вальс", "ballade" to "Баллада", "bossa" to "Босса", "jazz" to "Блюз", "rock" to "Рок", "pop" to "Песня")
+        val ruStyle = mapOf("valse" to "Вальс", "ballade" to "Баллада", "bossa" to "Босса", "jazz" to "Блюз", "rock" to "Рок", "pop" to "Песня",
+            "musette" to "Вальс", "tango" to "Танго", "latin" to "Сальса", "blues" to "Блюз", "gospel" to "Гимн", "soul" to "Соул", "funk" to "Фанк",
+            "reggae" to "Регги", "country" to "Баллада", "disco" to "Танец", "cinema" to "Тема", "folk" to "Песня", "rockfm" to "Гимн")
         val ruImg = (if (minor) listOf("дождя", "осени", "вечера", "прощания", "луны", "тумана", "полуночи", "воспоминаний")
             else listOf("утра", "снегов", "весны", "звёзд", "сада", "моря", "воскресенья", "огней"))
         return if (rnd.nextInt(3) == 0) (if (ru) rus else fr).random(rnd)
-            else if (ru) ruStyle.getValue(style) + " " + ruImg.random(rnd)
-            else frStyle.getValue(style) + " " + frImg.random(rnd)
+            else if (ru) (ruStyle[style] ?: "Песня") + " " + ruImg.random(rnd)
+            else (frStyle[style] ?: "Chanson") + " " + frImg.random(rnd)
     }
 
     // ------------------------------------------------------------------ modifier un plan sans internet

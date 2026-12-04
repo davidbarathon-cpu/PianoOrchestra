@@ -35,7 +35,9 @@ Réponds UNIQUEMENT par un objet JSON, sans texte autour, de cette forme :
    "notes":[[0,0,1,69],[0,1,1,72],[0,2,2,76],[1,0,3,74]]}, …]}
 
 Règles :
-- style : un des six styles de la tablette — pop, ballade, rock, valse (3 temps), bossa, jazz (swing). Choisis le plus proche.
+- style : un des styles de la tablette — pop, ballade, rock, rockfm (rock de stade), folk, valse (3 temps), musette (valse
+  musette, 3 temps), bossa, latin (salsa), tango, jazz (swing), blues (shuffle), gospel, soul, funk, reggae, country,
+  disco (et synthés), cinema (musique de film). Choisis le plus proche.
 - tempo en BPM (40 à 220), tonique 0 = do … 11 = si, mineur true/false.
 - sections dans l'ordre joué : type parmi intro, couplet, prerefrain, refrain, pont, solo, interlude, outro ; nom affiché
   (« Intro », « Couplet 1 », « Refrain 2 »… en français, ou en russe si la demande est en russe) ; mesures 2 à 16 ;

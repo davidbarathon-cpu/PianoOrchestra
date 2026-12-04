@@ -37,6 +37,19 @@ object Feel {
         "valse" to doubleArrayOf(3.0, 2.0, 0.0, 2.0, 4.0),
         "bossa" to doubleArrayOf(5.0, 2.0, 0.0, 4.0, 3.0),
         "jazz" to doubleArrayOf(8.0, -3.0, 0.0, -2.0, 6.0),
+        "rockfm" to doubleArrayOf(0.0, -2.0, -2.0, -1.0, -2.0),
+        "folk" to doubleArrayOf(5.0, 2.0, 0.0, 3.0, 4.0),
+        "musette" to doubleArrayOf(2.0, 1.0, 0.0, 1.0, 2.0),
+        "latin" to doubleArrayOf(2.0, 1.0, 0.0, 3.0, 1.0),
+        "tango" to doubleArrayOf(0.0, 0.0, -1.0, 0.0, -1.0),
+        "blues" to doubleArrayOf(9.0, -2.0, 0.0, 2.0, 6.0),
+        "gospel" to doubleArrayOf(10.0, 3.0, 0.0, 5.0, 7.0),
+        "soul" to doubleArrayOf(8.0, 3.0, 0.0, 5.0, 6.0),
+        "funk" to doubleArrayOf(1.0, -1.0, -1.0, -2.0, -1.0),
+        "reggae" to doubleArrayOf(10.0, 4.0, 2.0, 7.0, 9.0),
+        "country" to doubleArrayOf(3.0, 0.0, 0.0, 1.0, 2.0),
+        "disco" to doubleArrayOf(0.0, 0.0, 0.0, 0.0, 0.0),
+        "cinema" to doubleArrayOf(4.0, 2.0, 0.0, 3.0, 5.0),
     )
 
     fun apply(notes: MutableList<N>, style: String, seed: Long, level: Double = 1.0): List<N> {

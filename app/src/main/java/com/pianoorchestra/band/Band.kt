@@ -27,6 +27,10 @@ class Band : Sequencer {
         val parts: Set<PartKind> = PartKind.entries.toSet(),
         val leftHandOnly: Boolean = true,
         val ending: Boolean = false,
+        /** Le groupe change tout seul de façon de jouer toutes les 8 mesures. */
+        val autoVary: Boolean = true,
+        /** Le nombre de façons de jouer (grooves) du style. */
+        val grooves: Int = 2,
         /** Une composition est en cours d'enregistrement (Bermet + le groupe). */
         val recording: Boolean = false,
         /** Durée de la prise en secondes. */
@@ -52,6 +56,7 @@ class Band : Sequencer {
     private var crashNext = true
     private var parts = PartKind.entries.toMutableSet()
     private var leftHandOnly = true
+    private var autoVary = true
     private var split = 60
     private val held = BooleanArray(128)
     private var chord: Chord? = null
@@ -96,7 +101,7 @@ class Band : Sequencer {
     fun startRecording() = post {
         val t = Take(bpm, style.beats, style.id, mapOf(
             0 to 0, BASS_CH to style.bassProgram, COMP_CH to style.compProgram,
-            PAD_CH to (if (style.padProgram >= 0) style.padProgram else 89)))
+            PAD_CH to (if (style.padProgram >= 0) style.padProgram else 89), LAYER_CH to maxOf(style.layerProgram, 61)))
         if (running) {
             val stepDur = 60.0 / bpm / 4
             t.t0 = stepStart - (step % style.steps) * stepDur        // le début de la mesure en cours
@@ -118,8 +123,8 @@ class Band : Sequencer {
         if (t.events.values.none { l -> l.any { (it.status and 0xF0) == 0x90 } }) return null
         val t0 = if (t.t0 >= 0) t.t0 else t.events.values.flatten().minOf { it.time }
         val end = t.events.values.flatten().maxOf { it.time } - t0
-        val names = mapOf(0 to "Bermet (piano)", 9 to "Batterie", BASS_CH to "Basse", COMP_CH to "Accompagnement", PAD_CH to "Nappe")
-        val tracks = listOf(0, 9, BASS_CH, COMP_CH, PAD_CH).mapNotNull { ch ->
+        val names = mapOf(0 to "Bermet (piano)", 9 to "Batterie", BASS_CH to "Basse", COMP_CH to "Accompagnement", PAD_CH to "Nappe", LAYER_CH to "Cuivres")
+        val tracks = listOf(0, 9, BASS_CH, COMP_CH, PAD_CH, LAYER_CH).mapNotNull { ch ->
             val ev = t.events[ch] ?: return@mapNotNull null
             if (ev.none { (it.status and 0xF0) == 0x90 }) return@mapNotNull null
             com.pianoorchestra.player.MidiWriter.Track(names[ch] ?: "Piste", ch, t.programs[ch] ?: 0,
@@ -171,7 +176,13 @@ class Band : Sequencer {
     }
     fun startStop() = post { synth -> if (running) stopNow(synth) else startNow(synth) }
     fun stop() = post { synth -> stopNow(synth) }
-    fun variation() = post { if (running) { pendingVariation = 1 - variation; fillFrom = maxOf(step % style.steps, style.steps / 2) } else variation = 1 - variation; publish() }
+    /** La façon de jouer suivante (A, B, C…), avec un break de batterie pour y entrer. */
+    fun variation() = post { nextVariation(); publish() }
+    fun setAutoVary(on: Boolean) = post { autoVary = on; publish() }
+    private fun nextVariation() {
+        val next = (variation + 1) % style.drums.size
+        if (running) { pendingVariation = next; fillFrom = maxOf(step % style.steps, style.steps / 2) } else variation = next
+    }
     fun ending() = post { if (running) endingRequested = true; publish() }
 
     /** Les notes jouées (piano ou clavier à l'écran). */
@@ -271,6 +282,14 @@ class Band : Sequencer {
             if (crashNext && PartKind.DRUMS in parts) { hit(synth, 9, Style.CRASH, 100, 3.0); crashNext = false }
             publish()
         }
+        // le groupe varie tout seul : un break à la fin de chaque bloc de 8 mesures, puis une autre façon de jouer
+        if (autoVary && pendingVariation < 0 && bar % 8 == 7 && s == n / 2 && style.drums.size > 1) {
+            // une autre façon de jouer, au hasard, comme le batteur de Riffmaker
+            var next = rnd.nextInt(style.drums.size - 1)
+            if (next >= variation) next++
+            pendingVariation = next
+            fillFrom = s
+        }
         if (endingBar >= 0) return
 
         // batterie (avec un break quand la variation change)
@@ -281,7 +300,7 @@ class Band : Sequencer {
                 hit(synth, 9, if (k % 2 == 0) Style.SNARE else toms[(k / 2) % toms.size], 80 + k * 4, 0.3)
                 if (s == 0 || k == 0) hit(synth, 9, Style.KICK, 100, 0.3)
             } else {
-                for ((inst, pat) in style.drums[variation]) {
+                for ((inst, pat) in style.drumsAt(variation)) {
                     if (s >= pat.length) continue
                     var vel = when (pat[s]) { 'X' -> 120; 'x' -> 92; 'o' -> 55; else -> 0 }
                     if (vel == 0) continue
@@ -289,20 +308,20 @@ class Band : Sequencer {
                     val onBeat = s % 4 == 0
                     if (inst == Style.HAT || inst == Style.RIDE || inst == Style.PEDAL_HAT) vel += if (onBeat) 4 else -6
                     if (inst == Style.KICK && s == 0) vel += 6
-                    val behind = if ((inst == Style.SNARE || inst == Style.RIM) && style.id in setOf("ballade", "bossa", "jazz", "valse")) 0.008 else 0.0
+                    val behind = if ((inst == Style.SNARE || inst == Style.RIM) && style.id in setOf("ballade", "bossa", "jazz", "valse", "gospel", "soul", "blues", "folk")) 0.008 else 0.0
                     note(synth, 9, inst, vel, time + behind, 0.3)
                 }
             }
         }
         // basse
         if (PartKind.BASS in parts) {
-            for ((st, deg, len) in style.bass[variation]) if (st == s) {
+            for ((st, deg, len) in style.bassAt(variation)) if (st == s) {
                 note(synth, BASS_CH, bassNote(c, deg, bar), if (st == 0) 106 else 98, time, stepDur * len * 0.92)
             }
         }
         // accompagnement
         if (PartKind.COMP in parts) {
-            for ((st, len) in style.comp[variation]) if (st == s) {
+            for ((st, len) in style.compAt(variation)) if (st == s) {
                 val dur = stepDur * len * 0.9
                 when (style.compMode) {
                     Style.CompMode.CHORD -> {
@@ -329,6 +348,13 @@ class Band : Sequencer {
                 }
             }
         }
+        // la couche de cuivres (ou de cors) dans les façons de jouer fortes
+        if (PartKind.COMP in parts && style.layerProgram >= 0 && variation in style.loud) {
+            for ((st, len) in style.layer) if (st == s) {
+                val vs = led(LAYER_CH, c, 62)
+                vs.forEachIndexed { i, v -> note(synth, LAYER_CH, v, 84, time + i * 0.003, stepDur * len * 0.85) }
+            }
+        }
         // nappe : tenue tant que l'accord ne change pas
         if (PartKind.PAD in parts && style.padProgram >= 0 && s == 0 && padNotes.isEmpty()) playPad(synth)
     }
@@ -343,6 +369,9 @@ class Band : Sequencer {
             '8' -> root + 12
             'A' -> if (bar % 2 == 0) root else root + fifth - 12
             'C' -> root - 1
+            '2' -> root + 2
+            '6' -> root + if (c.isMinor) 8 else 9
+            '7' -> root + if (11 in c.intervals) 11 else 10
             else -> root
         }
         return if (n > 50) n - 12 else if (n < 28) n + 12 else n
@@ -400,11 +429,13 @@ class Band : Sequencer {
         out(synth, 0xC0 or BASS_CH, style.bassProgram, 0)
         out(synth, 0xC0 or COMP_CH, style.compProgram, 0)
         if (style.padProgram >= 0) out(synth, 0xC0 or PAD_CH, style.padProgram, 0)
+        if (style.layerProgram >= 0) out(synth, 0xC0 or LAYER_CH, style.layerProgram, 0)
+        out(synth, 0xB0 or LAYER_CH, 7, 78)
         out(synth, 0xB0 or 9, 7, 100)
         out(synth, 0xB0 or BASS_CH, 7, 108)
         out(synth, 0xB0 or COMP_CH, 7, if (style.compMode == Style.CompMode.POWER) 80 else 92)
         out(synth, 0xB0 or PAD_CH, 7, 66)
-        for (ch in intArrayOf(9, BASS_CH, COMP_CH, PAD_CH)) {
+        for (ch in intArrayOf(9, BASS_CH, COMP_CH, PAD_CH, LAYER_CH)) {
             out(synth, 0xB0 or ch, 11, 127)
             out(synth, 0xB0 or ch, 10, 64)
             synth.channelMix[ch] = 1f
@@ -448,7 +479,7 @@ class Band : Sequencer {
             running = running, armed = armed, chord = chord?.name, style = style.id,
             variation = if (pendingVariation >= 0) pendingVariation else variation, bpm = bpm,
             beat = (step % n) / 4, bar = step / n, parts = parts.toSet(), leftHandOnly = leftHandOnly,
-            ending = endingRequested || endingBar >= 0,
+            ending = endingRequested || endingBar >= 0, autoVary = autoVary, grooves = style.drums.size,
             recording = take != null,
             recordSeconds = take?.let { t -> if (t.t0 >= 0) (clock - t.t0).coerceAtLeast(0.0).toInt() else 0 } ?: 0,
         )
@@ -458,5 +489,6 @@ class Band : Sequencer {
         const val BASS_CH = 10
         const val COMP_CH = 11
         const val PAD_CH = 12
+        const val LAYER_CH = 13
     }
 }

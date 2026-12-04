@@ -360,4 +360,11 @@
     <string name="home_stage_line">Оркестр на местах. Он ждёт только тебя.</string>
     <string name="home_choose">Выбрать пьесу</string>
     <string name="stop_music">Остановить музыку</string>
+    <!-- семейства стилей -->
+    <string name="family_soft">Спокойные</string>
+    <string name="family_groove">Ритмичные</string>
+    <string name="family_dance">Танцы</string>
+    <string name="family_jazz">Джаз и блюз</string>
+    <string name="auto_vary">Группа сама меняет игру</string>
+    <string name="auto_vary_sub">Каждые 8 тактов — брейк и другой вариант игры (в этом стиле их %1$d).</string>
 </resources>
