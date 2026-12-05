@@ -70,7 +70,11 @@ class MainActivity : ComponentActivity() {
         // captures : ouvrir un morceau ou une leçon par son identifiant, des progrès et un bilan d'exemple
         val demoOpen = intent.getStringExtra("po_open")
         if (intent.getBooleanExtra("po_progress", false)) seedDemoProgress(app)
-        if (demoOpen != null && demoOpen.startsWith("score:")) runCatching {
+        if (demoOpen != null && demoOpen.startsWith("score:sight:")) runCatching {
+            val (lv, seed) = demoOpen.removePrefix("score:sight:").split(':').map { it.toInt() }
+            app.library.registerSight(lv, seed, app.prefs.lang, cacheDir)
+            app.noHints = true
+        } else if (demoOpen != null && demoOpen.startsWith("score:")) runCatching {
             val base = app.library.all().first { it.id == demoOpen.removePrefix("score:") }
             app.library.scoreOf(base, app.library.load(base, app.prefs.lang), app.prefs.lang, cacheDir)
         }

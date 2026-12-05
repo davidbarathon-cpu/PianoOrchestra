@@ -416,4 +416,22 @@
     <string name="lesson_next">Leçon suivante : %s</string>
     <string name="lessons_advanced">Se perfectionner</string>
     <string name="lessons_basics">Débuter</string>
+    <string name="sight_title">Déchiffrage</string>
+    <string name="sight_sub">Une partition jamais vue, écrite à l’instant : lis-la sans aide, la tablette attend chaque note et t’accompagne.</string>
+    <string name="sight_best">meilleur %1$d %% · %2$d fois</string>
+    <string name="sight_new">Nouvelle partition</string>
+    <string name="sight_level_1">Niveau 1</string>
+    <string name="sight_level_2">Niveau 2</string>
+    <string name="sight_level_3">Niveau 3</string>
+    <string name="sight_level_1_sub">Main droite, do, sol, fa majeur ou la mineur, noires et blanches, notes voisines.</string>
+    <string name="sight_level_2_sub">Deux mains, jusqu’à trois altérations, croches et notes pointées, sauts jusqu’à la quinte, parfois à trois temps.</string>
+    <string name="sight_level_3_sub">Deux mains, jusqu’à six altérations, doubles croches, sauts jusqu’à l’octave, chromatismes, main gauche en accords brisés.</string>
+    <string name="sync_title">Synchronisation avec le piano</string>
+    <string name="sync_sub">Pour que le bilan juge bien le rythme. Branche le piano, touche « Calibrer » : après quatre clics d’annonce, joue un do sur chacun des huit clics suivants.</string>
+    <string name="sync_values">Retard du son : %1$d ms · décalage du piano : %2$d ms</string>
+    <string name="sync_start">Calibrer</string>
+    <string name="sync_running">Joue un do sur chaque clic…</string>
+    <string name="sync_done">C’est réglé : décalage du piano de %d ms.</string>
+    <string name="sync_failed">Pas assez de notes entendues : vérifie le câble et recommence.</string>
+    <string name="sync_reset">Remettre à zéro</string>
 </resources>

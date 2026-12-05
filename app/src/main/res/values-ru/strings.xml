@@ -409,4 +409,22 @@
     <string name="lesson_next">Следующий урок: %s</string>
     <string name="lessons_advanced">Совершенствоваться</string>
     <string name="lessons_basics">Начать с нуля</string>
+    <string name="sight_title">Чтение с листа</string>
+    <string name="sight_sub">Ноты, которых ты ещё не видела, написанные прямо сейчас: читай без подсказок, планшет ждёт каждую ноту и аккомпанирует.</string>
+    <string name="sight_best">лучший %1$d %% · %2$d раз</string>
+    <string name="sight_new">Новые ноты</string>
+    <string name="sight_level_1">Уровень 1</string>
+    <string name="sight_level_2">Уровень 2</string>
+    <string name="sight_level_3">Уровень 3</string>
+    <string name="sight_level_1_sub">Правая рука, до, соль, фа мажор или ля минор, четверти и половинные, поступенное движение.</string>
+    <string name="sight_level_2_sub">Две руки, до трёх знаков, восьмые и пунктир, скачки до квинты, иногда на три.</string>
+    <string name="sight_level_3_sub">Две руки, до шести знаков, шестнадцатые, скачки до октавы, хроматизмы, левая рука ломаными аккордами.</string>
+    <string name="sync_title">Синхронизация с пианино</string>
+    <string name="sync_sub">Чтобы отчёт правильно оценивал ритм. Подключи пианино, нажми «Калибровать»: после четырёх вступительных щелчков сыграй «до» на каждый из восьми следующих.</string>
+    <string name="sync_values">Задержка звука: %1$d мс · смещение пианино: %2$d мс</string>
+    <string name="sync_start">Калибровать</string>
+    <string name="sync_running">Играй «до» на каждый щелчок…</string>
+    <string name="sync_done">Готово: смещение пианино %d мс.</string>
+    <string name="sync_failed">Слишком мало нот: проверь кабель и попробуй снова.</string>
+    <string name="sync_reset">Сбросить</string>
 </resources>

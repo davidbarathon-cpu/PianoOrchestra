@@ -162,6 +162,13 @@ fun ScoreView(app: App, lang: String, entry: SongLibrary.Entry, onBack: () -> Un
                                         app.currentEntry = entry.id.removePrefix("score:") to entry.title(lang)
                                         app.player.load(s)
                                         app.player.setUserPart(userPart)
+                                        // un exercice réglé d'avance (déchiffrage) : on attend chaque note
+                                        app.pendingPractice?.takeIf { it.entryId == entry.id }?.let { pr ->
+                                            app.pendingPractice = null
+                                            waitMode = pr.wait
+                                            app.player.setWaitMode(pr.wait)
+                                            app.player.setTempo(pr.tempo)
+                                        }
                                         song = s
                                         trackOfPart[userPart]?.let { evaluateJavascript("po.showTracks([$it])", null) }
                                     }

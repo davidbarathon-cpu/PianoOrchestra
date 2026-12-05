@@ -96,12 +96,24 @@ class SongLibrary(private val context: Context) {
         }
     }
 
+    /** Un déchiffrage tout neuf : son fichier MIDI et sa partition, prêts à ouvrir. Renvoie l'entrée de la partition. */
+    fun registerSight(level: Int, seed: Int, lang: String, cache: File): Entry {
+        val l = com.pianoorchestra.learn.SightReading.lesson(level, seed)
+        val d = File(cache, "sight").apply { mkdirs() }
+        val f = File(d, "${l.id}.mid")
+        val bytes = com.pianoorchestra.learn.Lessons.midi(l)
+        f.writeBytes(bytes)
+        val e = Entry("sight:$level:$seed", l.titleFr, l.titleRu, "Déchiffrage", "Чтение с листа", file = f)
+        register(e)
+        return scoreOf(e, Song.parse(bytes, l.title(lang)), lang, cache, com.pianoorchestra.learn.SightReading.fifthsOf(level, seed))
+    }
+
     /** La partition (MusicXML) d'un morceau MIDI, écrite dans le cache. */
-    fun scoreOf(e: Entry, song: Song, lang: String, cache: File): Entry {
+    fun scoreOf(e: Entry, song: Song, lang: String, cache: File, fifths: Int? = null): Entry {
         val d = File(cache, "scores").apply { mkdirs() }
         val f = File(d, e.id.replace(Regex("[^A-Za-z0-9_.-]"), "_") + ".musicxml")
         val parts = song.parts.filter { !it.isDrums && it.noteCount > 0 && it.name != com.pianoorchestra.player.Simplify.REST_NAME }.map { it.index }
-        f.writeText(com.pianoorchestra.player.ScoreWriter.musicXml(song, e.title(lang), parts))
+        f.writeText(com.pianoorchestra.player.ScoreWriter.musicXml(song, e.title(lang), parts, fifths))
         val entry = Entry("score:" + e.id, e.titleFr, e.titleRu, "Partition", "Ноты", file = f)
         register(entry)
         return entry

@@ -23,6 +23,10 @@ class AudioEngine(context: Context) {
     private var track: AudioTrack? = null
     @Volatile private var preferred: AudioDeviceInfo? = null
 
+    /** Le temps entre le calcul d'un son et le moment où on l'entend (secondes), mesuré en continu. */
+    @Volatile var outputLatency = 0.0
+        private set
+
     fun start(synth: Synth) {
         if (running) return
         running = true
@@ -85,6 +89,8 @@ class AudioEngine(context: Context) {
             val out = FloatArray(frames * 2)
             var lastUnderruns = 0
             var checks = 0
+            var written = 0L
+            val ts = android.media.AudioTimestamp()
             while (running) {
                 synth.render(left, right, frames)
                 for (i in 0 until frames) {
@@ -93,6 +99,14 @@ class AudioEngine(context: Context) {
                 }
                 val w = t.write(out, 0, out.size, AudioTrack.WRITE_BLOCKING)
                 if (w < 0) error("écriture audio impossible : $w")
+                written += frames
+                // la latence de sortie : ce qui est écrit moins ce qui sort du haut-parleur en ce moment
+                if (checks % 50 == 0 && t.getTimestamp(ts)) {
+                    val now = System.nanoTime()
+                    val presented = ts.framePosition + (now - ts.nanoTime) * sampleRate / 1_000_000_000L
+                    val lat = (written - presented).toDouble() / sampleRate
+                    if (lat in 0.0..1.0) outputLatency = if (outputLatency == 0.0) lat else outputLatency * 0.8 + lat * 0.2
+                }
                 if (++checks >= 200) {
                     checks = 0
                     val u = t.underrunCount

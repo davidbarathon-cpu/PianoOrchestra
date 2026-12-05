@@ -86,6 +86,12 @@ class SongPlayer : Sequencer {
     fun clearReport() { _report.value = null }
     /** Pour les captures d'écran : un bilan d'exemple. */
     fun showReport(r: Report) { _report.value = r }
+    /** La latence de sortie du son (secondes) : ce qu'elle entend a ce retard sur le calcul. */
+    @Volatile var outputLatency: () -> Double = { 0.0 }
+    /** Le décalage propre au piano et à l'oreille (secondes), mesuré par le calibrage. */
+    @Volatile var inputOffset = 0.0
+    /** Calibrage : reçoit les notes attendues et jouées (temps corrigés de la latence de sortie seulement). */
+    @Volatile var onCalibrationTake: ((List<DoubleArray>, List<DoubleArray>) -> Unit)? = null
     /** Appelé (hors fil audio) à chaque bilan, pour le garder dans les progrès. */
     @Volatile var onReport: ((Report) -> Unit)? = null
 
@@ -210,7 +216,8 @@ class SongPlayer : Sequencer {
             val kind = m[0] and 0xF0
             if (kind == 0x90 && m[2] > 0) {
                 playedAt[m[1]] = clockFrames
-                if (playing && userPart >= 0 && t >= startAt - 0.5) takePlayed.add(doubleArrayOf(t, m[1].toDouble()))
+                // le moment où elle a joué, dans le morceau tel qu'elle l'entendait (latences retirées)
+                if (playing && userPart >= 0 && t >= startAt - 0.5) takePlayed.add(doubleArrayOf(t - (outputLatency() + inputOffset) * tempo, m[1].toDouble()))
                 if (follow && playing && userPart >= 0) followNote(m[1])
             }
             if (recording && playing && t >= recStart) recEvents.add(MidiWriter.Event(t - recStart, m[0], m[1], m[2]))
@@ -448,6 +455,11 @@ class SongPlayer : Sequencer {
         val waited = waitMode || waits.isNotEmpty()
         val hand = hands.hand
         val seconds = (clockFrames - passFrames).toDouble() / sampleRate
+        onCalibrationTake?.let { cb ->
+            val off = inputOffset * tempoNow
+            Thread { cb(expected, played.map { doubleArrayOf(it[0] + off, it[1]) }) }.start()
+            return
+        }
         Thread {
             val r = runCatching { Grader.grade(s, expected, played, waits, start, end, tempoNow, waited, hand, seconds) }.getOrNull() ?: return@Thread
             _report.value = r

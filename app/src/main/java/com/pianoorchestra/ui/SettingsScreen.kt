@@ -130,6 +130,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                     Text(stringResource(R.string.audio_output_hint), color = Po.Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
                 }
             }
+            SyncPanel(app)
             AiPanel(app)
             Panel(Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -333,3 +334,60 @@ private fun outputName(d: AudioDeviceInfo): String = stringResource(
         else -> R.string.out_other
     }
 )
+
+/**
+ * La synchronisation avec le piano : la latence du son est mesurée toute seule ; le décalage du piano
+ * (câble, oreille) se mesure en jouant un do sur huit clics. Le bilan s'en sert pour juger le rythme.
+ */
+@Composable
+private fun SyncPanel(app: App) {
+    var offset by remember { mutableIntStateOf(app.prefs.inputOffsetMs) }
+    var running by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    val okText = stringResource(R.string.sync_done)
+    val failText = stringResource(R.string.sync_failed)
+    val latency = (app.audio.outputLatency * 1000).toInt()
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { if (running) { app.player.onCalibrationTake = null; app.player.stop() } }
+    }
+    Panel(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionTitle(stringResource(R.string.sync_title))
+            Text(stringResource(R.string.sync_sub), color = Po.Muted, fontSize = 15.sp)
+            Text(stringResource(R.string.sync_values, latency, offset), color = Po.Text, fontSize = 17.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Chip(stringResource(if (running) R.string.sync_running else R.string.sync_start), selected = true) {
+                    if (running) return@Chip
+                    running = true
+                    result = null
+                    val song = com.pianoorchestra.player.Song.parse(com.pianoorchestra.learn.Calibration.midi(), "Calibrage")
+                    app.band.stop()
+                    app.player.stop()
+                    app.player.load(song)
+                    app.player.setUserPart(song.parts.first { it.name == "Piano" }.index)
+                    app.player.setWaitMode(false)
+                    app.player.setTempo(1.0)
+                    app.player.setLoop(-1.0, -1.0)
+                    app.player.onCalibrationTake = { exp, played ->
+                        app.player.onCalibrationTake = null
+                        val o = com.pianoorchestra.learn.Calibration.offset(exp, played)
+                        if (o != null) {
+                            val ms = (o * 1000).toInt().coerceIn(-200, 400)
+                            app.prefs.inputOffsetMs = ms
+                            app.player.inputOffset = ms / 1000.0
+                            offset = ms
+                            result = okText.format(ms)
+                        } else result = failText
+                        running = false
+                    }
+                    app.player.seek(0.0)
+                    app.player.play()
+                }
+                if (offset != 0) Chip(stringResource(R.string.sync_reset), selected = false) {
+                    offset = 0; app.prefs.inputOffsetMs = 0; app.player.inputOffset = 0.0; result = null
+                }
+            }
+            result?.let { Text(it, color = Po.Gold, fontSize = 16.sp) }
+        }
+    }
+}

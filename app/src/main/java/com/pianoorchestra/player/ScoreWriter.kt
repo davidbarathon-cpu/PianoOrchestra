@@ -11,7 +11,7 @@ object ScoreWriter {
 
     private class Item(val on: Int, var len: Int, val pitches: List<Int>)   // pitches vide : silence
 
-    fun musicXml(song: Song, title: String, partIndexes: List<Int>): String {
+    fun musicXml(song: Song, title: String, partIndexes: List<Int>, keyFifths: Int? = null): String {
         val q = (song.ticksPerQuarter / 4.0).coerceAtLeast(1.0)          // une double croche, en ticks
         val bpb = song.beatsPerBar
         val measureLen = bpb * 4
@@ -45,7 +45,7 @@ object ScoreWriter {
             if (h.twoTracks && h.rightPart == pi && h.leftPart in partIndexes) leftOf[pi] = h.leftPart
         }
         val shown = partIndexes.filter { it !in leftOf.values }
-        val fifths = guessKey(notesOf.values.flatten().map { it.pitch to it.weight })
+        val fifths = keyFifths ?: guessKey(notesOf.values.flatten().map { it.pitch to it.weight })
 
         val sb = StringBuilder()
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")

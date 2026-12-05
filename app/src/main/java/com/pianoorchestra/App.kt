@@ -40,6 +40,10 @@ class Prefs(context: Context) {
     var decor: String
         get() = sp.getString("decor", "laque") ?: "laque"
         set(v) { sp.edit().putString("decor", v).apply() }
+    /** Le décalage du piano mesuré par le calibrage (millisecondes). */
+    var inputOffsetMs: Int
+        get() = sp.getInt("input_offset_ms", 0)
+        set(v) { sp.edit().putInt("input_offset_ms", v).apply() }
     /** Les cours affichés : 0 débuter, 1 se perfectionner (par défaut : elle joue déjà bien). */
     var lessonsLevel: Int
         get() = sp.getInt("lessons_level", 1)
@@ -190,6 +194,8 @@ class App : Application() {
         catalog = com.pianoorchestra.library.Catalog(this, library)
         updater = Updater(this)
         audio = AudioEngine(this)
+        player.outputLatency = { audio.outputLatency }
+        player.inputOffset = prefs.inputOffsetMs / 1000.0
 
         midi.addListener { s, a, b ->
             live.onMidi(s, a, b)
@@ -207,7 +213,16 @@ class App : Application() {
         }
         midi.start()
         player.onRecorded = { bytes, title -> saveTake(bytes, title) }
-        player.onReport = { r -> currentEntry?.let { (id, title) -> progress.record(id, title, r) } }
+        player.onReport = { r ->
+            currentEntry?.let { (id, title) ->
+                // un déchiffrage ne revient jamais : on garde les étoiles par niveau, sans passages à revoir
+                if (id.startsWith("sight:")) {
+                    val level = id.split(':').getOrNull(1) ?: "1"
+                    progress.record("sight:$level", "Déchiffrage $level", com.pianoorchestra.player.Report(r.accuracy, r.stars, r.expected,
+                        r.correct, r.wrong, r.missed, r.hesitations, emptyList(), r.start, r.end, r.tempo, r.waitMode, r.hand, r.seconds))
+                } else progress.record(id, title, r)
+            }
+        }
         library.registerLessons(cacheDir)
         band.onStart = { player.stop() }
         loadSounds()

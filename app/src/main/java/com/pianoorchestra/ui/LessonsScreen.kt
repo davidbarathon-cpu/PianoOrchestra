@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Timer
@@ -52,6 +53,7 @@ fun LessonsScreen(app: App, lang: String, onBack: () -> Unit, onOpen: (String) -
     var ver by remember { mutableIntStateOf(0) }
     var level by remember { mutableIntStateOf(app.prefs.lessonsLevel) }
     val progress = app.progress
+    val context = androidx.compose.ui.platform.LocalContext.current
     fun open(id: String, practice: Practice) { app.pendingPractice = practice; onOpen(id) }
 
     Column(Modifier.fillMaxSize()) {
@@ -77,6 +79,15 @@ fun LessonsScreen(app: App, lang: String, onBack: () -> Unit, onOpen: (String) -
                     for ((lv, label) in listOf(1 to R.string.lessons_advanced, 0 to R.string.lessons_basics)) {
                         Chip(stringResource(label), selected = level == lv) { level = lv; app.prefs.lessonsLevel = lv }
                     }
+                }
+            }
+            // le déchiffrage : une partition nouvelle à chaque fois
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                SightCard(app, lang, defaultLevel = if (level == 1) 2 else 1) { lv ->
+                    val seed = (System.currentTimeMillis() / 1000).toInt()
+                    val e = app.library.registerSight(lv, seed, lang, context.cacheDir)
+                    app.noHints = true
+                    open(e.id, Practice(e.id, tempo = 1.0, wait = true))
                 }
             }
             val review = ver.let { progress.toReview().take(3) }
@@ -131,5 +142,35 @@ private fun LessonCard(number: Int, title: String, text: String, stars: Int, pla
             Text(text, color = Po.Muted, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (played) StarsRow(stars, 18.dp, Modifier.padding(top = 4.dp))
         }
+    }
+}
+
+/** Le déchiffrage : un niveau, un bouton, une partition jamais vue. */
+@Composable
+private fun SightCard(app: App, lang: String, defaultLevel: Int, onStart: (Int) -> Unit) {
+    var lv by remember { mutableIntStateOf(defaultLevel) }
+    Column(
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), strong = true).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle(stringResource(R.string.sight_title), Modifier.weight(1f))
+            val best = app.progress.piece("sight:$lv")
+            if (best != null) {
+                Text(stringResource(R.string.sight_best, best.accuracy, best.plays), color = Po.Muted, fontSize = 14.sp)
+                Spacer(Modifier.width(8.dp))
+                StarsRow(best.stars, 20.dp)
+            }
+        }
+        Text(stringResource(R.string.sight_sub), color = Po.Muted, fontSize = 15.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            for ((n, label) in listOf(1 to R.string.sight_level_1, 2 to R.string.sight_level_2, 3 to R.string.sight_level_3)) {
+                Chip(stringResource(label), selected = lv == n) { lv = n }
+            }
+            Spacer(Modifier.weight(1f))
+            GlassPill(stringResource(R.string.sight_new), Icons.Rounded.AutoAwesome) { onStart(lv) }
+        }
+        Text(stringResource(when (lv) { 1 -> R.string.sight_level_1_sub; 2 -> R.string.sight_level_2_sub; else -> R.string.sight_level_3_sub }),
+            color = Po.Muted, fontSize = 13.sp, lineHeight = 17.sp)
     }
 }
