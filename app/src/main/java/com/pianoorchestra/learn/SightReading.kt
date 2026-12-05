@@ -69,18 +69,22 @@ object SightReading {
         fun pitchOf(d: Int, chordDeg: Int): Int {
             val oct = Math.floorDiv(d, 7)
             val k = Math.floorMod(d, 7)
-            var p = 60 + rootPc + oct * 12 + scale[k]
+            // la tonique entre do 4 et sol 4, ou entre la bémol 3 et si 3 : la main droite reste dans la portée
+            var p = (if (rootPc <= 7) 60 else 48) + rootPc + oct * 12 + scale[k]
             if (key.minor && k == 6 && chordDeg == 4) p += 1
             return p
         }
-        val lowD = when (level) { 1 -> 0; 2 -> -2; else -> -3 }
-        val highD = when (level) { 1 -> 7; 2 -> 9; else -> 11 }
+        // la tessiture de la main droite, en hauteurs réelles : elle reste lisible quel que soit le ton
+        val (lowP, highP) = when (level) { 1 -> 57 to 79; 2 -> 55 to 80; else -> 52 to 83 }
+        val inRange = (-14..21).filter { pitchOf(it, 0) in lowP..highP }
+        val lowD = inRange.first()
+        val highD = inRange.last()
         val maxLeap = when (level) { 1 -> 2; 2 -> 4; else -> 7 }
 
         val rh = ArrayList<Note>()
         val lh = ArrayList<Note>()
         val chords = StringBuilder()
-        var d = listOf(0, 2, 4).random(rnd)
+        var d = listOf(0, 2, 4).map { x -> if (x > highD) x - 7 else if (x < lowD) x + 7 else x }.random(rnd)
         var t = 0.0
         bars.forEachIndexed { b, cd ->
             val tones = listOf(cd, cd + 2, cd + 4)
@@ -95,7 +99,7 @@ object SightReading {
                 val strong = pos == 0.0 || (beats == 4 && pos == 2.0)
                 d = if (last) {
                     // la fin : la tonique la plus proche
-                    listOf(0, 7, -7).filter { it in lowD..highD }.minByOrNull { kotlin.math.abs(it - d) }!!
+                    listOf(-14, -7, 0, 7, 14).filter { pitchOf(it, 0) in (lowP - 2)..(highP + 2) }.minByOrNull { kotlin.math.abs(it - d) }!!
                 } else if (strong || i == 0) {
                     // un temps fort : une note de l'accord, la plus proche (parfois un saut)
                     val cands = (lowD..highD).filter { x -> tones.any { Math.floorMod(x - it, 7) == 0 } && kotlin.math.abs(x - d) <= maxLeap }

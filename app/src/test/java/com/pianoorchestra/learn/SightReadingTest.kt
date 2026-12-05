@@ -19,6 +19,8 @@ class SightReadingTest {
                 // pas de trou ni de chevauchement dans la main droite
                 if (v === voices[0]) v.zipWithNext().forEach { (a, b) -> assertEquals(l.id, a.beat + a.len, b.beat, 1e-9) }
                 assertTrue(l.id, v.all { it.pitch in 28..96 })
+                // la main droite reste lisible : pas plus haut que le sol au-dessus de la portée
+                if (v === voices[0]) assertTrue("${l.id} ${v.maxOf { it.pitch }}", v.all { it.pitch in 50..(if (level == 3) 85 else 82) })
             }
             // la main droite : notes de la gamme (sauf broderies chromatiques et sensible au niveau 3 / en mineur)
             val song = Song.parse(Lessons.midi(l), l.titleFr)
