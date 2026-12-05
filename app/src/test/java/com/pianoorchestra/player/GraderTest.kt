@@ -49,6 +49,28 @@ class GraderTest {
         assertTrue(Progress(dir).minutesToday() >= 0)
     }
 
+    @Test fun progresParSemaineEtEnregistrements() {
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        val pr = Progress(dir)
+        val good = Grader.grade(song, expected, expected, emptyList(), 0.0, song.duration, 1.0, false, 0, 600.0)!!
+        val day = 86_400_000L
+        val now = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").parse("2026-12-10 12:00")!!.time   // un jeudi
+        pr.record("a", "A", good, now)                 // cette semaine : 10 min
+        pr.record("a", "A", good, now - 8 * day)       // la semaine d'avant
+        pr.record("b", "B", good, now - 3 * day)       // lundi de cette semaine : 10 min de plus
+        val w = pr.weeks(4, now)
+        assertEquals(4, w.size)
+        assertEquals(20, w[3].second)
+        assertEquals(10, w[2].second)
+        assertEquals(0, w[0].second)
+        assertEquals(30, pr.totalMinutes())
+        assertEquals(listOf("a", "b"), pr.playedPieces().map { it.first })
+        pr.attachTake(Progress.Take("file:x.mid", "Prise", now, 93, 2, "a"))
+        val again = Progress(dir)
+        assertEquals(93, again.takes().single().accuracy)
+        assertEquals(6, again.totalStars())
+    }
+
     @Test fun ecouterSeulementNeDonnePasDeBilan() {
         assertNull(Grader.grade(song, expected, emptyList(), emptyList(), 0.0, song.duration, 1.0, false, 0, 30.0))
     }

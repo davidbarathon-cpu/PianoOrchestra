@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.LocalFireDepartment
@@ -50,7 +51,7 @@ import com.pianoorchestra.learn.Lessons
  * les passages à revoir et la régularité (jours d'affilée, minutes du jour).
  */
 @Composable
-fun LessonsScreen(app: App, lang: String, onBack: () -> Unit, onOpen: (String) -> Unit) {
+fun LessonsScreen(app: App, lang: String, onBack: () -> Unit, onOpen: (String) -> Unit, onProgress: () -> Unit = {}) {
     var ver by remember { mutableIntStateOf(0) }
     var level by remember { mutableIntStateOf(app.prefs.lessonsLevel) }
     val progress = app.progress
@@ -73,8 +74,9 @@ fun LessonsScreen(app: App, lang: String, onBack: () -> Unit, onOpen: (String) -
                     Text(stringResource(R.string.lessons_sub), color = Po.Muted, fontSize = 16.sp,
                         modifier = Modifier.widthIn(max = 760.dp).align(Alignment.CenterVertically))
                     val streak = progress.streak()
-                    if (streak > 0) StatPill(Icons.Rounded.LocalFireDepartment, stringResource(R.string.lessons_streak, streak))
-                    StatPill(Icons.Rounded.Timer, stringResource(R.string.lessons_today, progress.minutesToday()))
+                    if (streak > 0) StatPill(Icons.Rounded.LocalFireDepartment, stringResource(R.string.lessons_streak, streak), onProgress)
+                    StatPill(Icons.Rounded.Timer, stringResource(R.string.lessons_today, progress.minutesToday()), onProgress)
+                    StatPill(Icons.Rounded.Insights, stringResource(R.string.progress_title), onProgress)
                 }
             }
             // débuter (chapitres 1 à 5) ou se perfectionner (6 à 11)
@@ -116,9 +118,9 @@ fun LessonsScreen(app: App, lang: String, onBack: () -> Unit, onOpen: (String) -
 }
 
 @Composable
-private fun StatPill(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
+private fun StatPill(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, onClick: () -> Unit) {
     Row(
-        Modifier.glass(RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.glass(RoundedCornerShape(50)).clip(RoundedCornerShape(50)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, null, tint = Po.Gold, modifier = Modifier.size(20.dp))

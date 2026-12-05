@@ -30,6 +30,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
@@ -263,3 +265,10 @@ fun trackSub(p: Part): String? {
     return if (name.lowercase().contains(fam.lowercase()) || fam.lowercase().contains(name.lowercase())) null else fam
 }
 
+/** « Pédale » : s'allume quand le pied est sur la pédale de sustain du piano. */
+@Composable
+fun PedalBadge(app: App, modifier: Modifier = Modifier) {
+    val down by app.live.pedal.collectAsState()
+    if (down) Text(stringResource(R.string.pedal_badge), color = Po.Night, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+        modifier = modifier.clip(RoundedCornerShape(50)).background(Po.Gold).padding(horizontal = 12.dp, vertical = 4.dp))
+}

@@ -40,6 +40,20 @@ class Prefs(context: Context) {
     var decor: String
         get() = sp.getString("decor", "laque") ?: "laque"
         set(v) { sp.edit().putString("decor", v).apply() }
+    /** L'accueil du premier lancement a été vu ; l'étape où elle en est. */
+    var welcomed: Boolean
+        get() = sp.getBoolean("welcomed", false)
+        set(v) { sp.edit().putBoolean("welcomed", v).apply() }
+    var welcomeStep: Int
+        get() = sp.getInt("welcome_step", 0)
+        set(v) { sp.edit().putInt("welcome_step", v).apply() }
+    /** Le message d'accueil, s'il a été réécrit sur l'appareil (sinon celui de l'app). */
+    var welcomeFr: String
+        get() = sp.getString("welcome_fr", "") ?: ""
+        set(v) { sp.edit().putString("welcome_fr", v).apply() }
+    var welcomeRu: String
+        get() = sp.getString("welcome_ru", "") ?: ""
+        set(v) { sp.edit().putString("welcome_ru", v).apply() }
     /** Le décalage du piano mesuré par le calibrage (millisecondes). */
     var inputOffsetMs: Int
         get() = sp.getInt("input_offset_ms", 0)
@@ -214,6 +228,8 @@ class App : Application() {
         midi.start()
         player.onRecorded = { bytes, title -> saveTake(bytes, title) }
         player.onReport = { r ->
+            lastReport = r to System.currentTimeMillis()
+            attach(r)
             currentEntry?.let { (id, title) ->
                 // un déchiffrage ne revient jamais : on garde les étoiles par niveau, sans passages à revoir
                 if (id.startsWith("sight:")) {
@@ -372,6 +388,21 @@ class App : Application() {
         val prefix = getString(R.string.take_prefix)
         val name = library.saveRecording(bytes, "$prefix - $title")
         lastSaved.value = name
+        // le bilan du même passage arrive juste avant ou juste après la prise : on les relie
+        val now = System.currentTimeMillis()
+        lastTake = Triple("file:$name.mid", name, now)
+        val r = lastReport
+        if (r != null && now - r.second < 8000) attach(r.first)
+        else progress.attachTake(com.pianoorchestra.library.Progress.Take("file:$name.mid", name, now, -1, 0, currentEntry?.first ?: ""))
+    }
+
+    @Volatile private var lastTake: Triple<String, String, Long>? = null
+    @Volatile private var lastReport: Pair<com.pianoorchestra.player.Report, Long>? = null
+
+    private fun attach(r: com.pianoorchestra.player.Report) {
+        val t = lastTake ?: return
+        if (System.currentTimeMillis() - t.third > 8000) return
+        progress.attachTake(com.pianoorchestra.library.Progress.Take(t.first, t.second, t.third, r.accuracy, r.stars, currentEntry?.first ?: ""))
     }
 
     /** Enregistrement libre (écran Clavier) : démarrer, arrêter et garder. */

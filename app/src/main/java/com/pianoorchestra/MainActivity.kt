@@ -23,6 +23,8 @@ import com.pianoorchestra.ui.FreePlayScreen
 import com.pianoorchestra.ui.HomeScreen
 import com.pianoorchestra.ui.KeyboardScreen
 import com.pianoorchestra.ui.LessonsScreen
+import com.pianoorchestra.ui.WelcomeScreen
+import com.pianoorchestra.ui.ProgressScreen
 import com.pianoorchestra.ui.PlayAlongScreen
 import com.pianoorchestra.ui.PoTheme
 import com.pianoorchestra.ui.CatalogScreen
@@ -70,6 +72,7 @@ class MainActivity : ComponentActivity() {
         // captures : ouvrir un morceau ou une leçon par son identifiant, des progrès et un bilan d'exemple
         val demoOpen = intent.getStringExtra("po_open")
         if (intent.getBooleanExtra("po_progress", false)) seedDemoProgress(app)
+        intent.getIntExtra("po_welcome_step", -1).takeIf { it >= 0 }?.let { app.prefs.welcomeStep = it }
         if (demoOpen != null && demoOpen.startsWith("score:sight:")) runCatching {
             val (lv, seed) = demoOpen.removePrefix("score:sight:").split(':').map { it.toInt() }
             app.library.registerSight(lv, seed, app.prefs.lang, cacheDir)
@@ -94,7 +97,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             PoTheme {
-                var screen by rememberSaveable { mutableStateOf(startScreen ?: (if (autoSong >= 0 || demoCarnet != null || demoOpen != null) Screen.PLAYALONG else Screen.HOME)) }
+                var screen by rememberSaveable { mutableStateOf(startScreen ?: (if (autoSong >= 0 || demoCarnet != null || demoOpen != null) Screen.PLAYALONG
+                    else if (!app.prefs.welcomed && intent.getStringExtra("po_lang") == null) Screen.WELCOME else Screen.HOME)) }
                 val lang = app.prefs.lang
                 var resumeId by rememberSaveable { mutableStateOf(demoOpen ?: demoCarnet) }
                 var catalogBack by rememberSaveable { mutableStateOf(Screen.PLAYALONG) }
@@ -118,7 +122,13 @@ class MainActivity : ComponentActivity() {
                         Screen.COMPOSER -> ComposerScreen(app, lang, onBack = { screen = Screen.HOME },
                             onPlayAlong = { id -> resumeId = id; screen = Screen.PLAYALONG }, autoRequest = autoCompose)
                         Screen.LESSONS -> LessonsScreen(app, lang, onBack = { screen = Screen.HOME },
+                            onOpen = { id -> resumeId = id; screen = Screen.PLAYALONG }, onProgress = { screen = Screen.PROGRESS })
+                        Screen.PROGRESS -> ProgressScreen(app, lang, onBack = { screen = Screen.HOME },
                             onOpen = { id -> resumeId = id; screen = Screen.PLAYALONG })
+                        Screen.WELCOME -> WelcomeScreen(app, lang,
+                            onLang = { l -> app.prefs.lang = l; recreate() },
+                            onDecor = { d -> Po.decor = d; app.prefs.decor = d.key },
+                            onDone = { to -> resumeId = null; screen = to })
                         Screen.CATALOG -> CatalogScreen(app, lang, onBack = { screen = catalogBack },
                             onOpen = { id -> resumeId = id; screen = Screen.PLAYALONG })
                     }
@@ -137,7 +147,10 @@ class MainActivity : ComponentActivity() {
         app.progress.record("lesson:L01", "Trouver le do", r(3, 100), now - 2 * day)
         app.progress.record("lesson:L02", "Do ré mi fa sol", r(2, 91), now - day)
         app.progress.record("lesson:L03", "Au clair de la lune", r(1, 74, listOf(com.pianoorchestra.player.Spot(3, 4, 6.0, 12.0))), now)
+        app.progress.record("02_pop_rock", "Pop rock en sol", r(1, 71), now - 9 * day)
+        app.progress.record("02_pop_rock", "Pop rock en sol", r(2, 80), now - 5 * day)
         app.progress.record("02_pop_rock", "Pop rock en sol", r(2, 88, listOf(com.pianoorchestra.player.Spot(9, 10, 16.0, 20.0))), now)
+        app.progress.attachTake(com.pianoorchestra.library.Progress.Take("02_pop_rock", "Prise - Pop rock en sol", now, 88, 2, "02_pop_rock"))
     }
 
     override fun onNewIntent(intent: Intent) {

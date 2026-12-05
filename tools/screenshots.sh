@@ -33,6 +33,8 @@ if [ "${2:-tablette}" = "telephone" ]; then
   WAIT=10 shot "telephone-fr-7-pistes" --es po_lang fr --ei po_song 1
   WAIT=10 shot "telephone-fr-8-bilan" --es po_lang fr --ei po_song 1 --ez po_report true
   WAIT=8 shot "telephone-ru-5-cours" --es po_lang ru --es po_screen lessons
+  WAIT=8 shot "telephone-fr-9-accueil-message" --es po_lang fr --es po_screen welcome --ei po_welcome_step 0
+  WAIT=8 shot "telephone-fr-10-progres" --es po_lang fr --es po_screen progress --ez po_progress true
   timeout 60 adb logcat -d > shots/logcat-telephone.txt
   exit 0
 fi
@@ -91,6 +93,11 @@ WAIT=16 shot "tablette-fr-27-partition-midi" --es po_lang fr --es po_open score:
 WAIT=8 shot "tablette-fr-28-morceaux-a-revoir" --es po_lang fr --es po_screen playalong
 WAIT=10 shot "tablette-fr-29-lecon-bach" --es po_lang fr --es po_open lesson:A23
 WAIT=16 shot "tablette-fr-30-partition-bach" --es po_lang fr --es po_open score:lesson:A23
+WAIT=8 shot "tablette-fr-33-accueil-message" --es po_lang fr --es po_screen welcome --ei po_welcome_step 0
+WAIT=8 shot "tablette-ru-33-accueil-message" --es po_lang ru --es po_screen welcome --ei po_welcome_step 0
+WAIT=8 shot "tablette-fr-34-accueil-piano" --es po_lang fr --es po_screen welcome --ei po_welcome_step 1
+WAIT=8 shot "tablette-fr-35-accueil-commencer" --es po_lang fr --es po_screen welcome --ei po_welcome_step 3
+WAIT=8 shot "tablette-fr-36-progres" --es po_lang fr --es po_screen progress
 WAIT=16 shot "tablette-fr-31-dechiffrage" --es po_lang fr --es po_open score:sight:2:42
 WAIT=16 shot "tablette-fr-32-dechiffrage-niveau-3" --es po_lang fr --es po_open score:sight:3:7
 WAIT=10 shot "tablette-fr-21-plateau-accueil" --es po_lang fr --es po_screen home --es po_decor plateau

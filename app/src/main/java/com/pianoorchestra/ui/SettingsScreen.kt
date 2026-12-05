@@ -131,6 +131,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                 }
             }
             SyncPanel(app)
+            WelcomePanel(app)
             AiPanel(app)
             Panel(Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -229,7 +230,7 @@ private fun AiPanel(app: App) {
 /** Un aperçu de l'ambiance : son dégradé, ses lumières et une petite carte de verre. */
 /** Un aperçu de chaque décor, dessiné en miniature. */
 @Composable
-private fun DecorTile(d: Decor, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun DecorTile(d: Decor, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     val accent = when (d) { Decor.LAQUE -> Color(0xFFD9B77E); Decor.PLATEAU -> Color(0xFFD9AA60); Decor.AURORE -> Po.ambiance.accent }
     Column(
@@ -388,6 +389,36 @@ private fun SyncPanel(app: App) {
                 }
             }
             result?.let { Text(it, color = Po.Gold, fontSize = 16.sp) }
+        }
+    }
+}
+
+/** Le message d'accueil (réécrit sur cet appareil si on veut) et « Revoir l'accueil ». */
+@Composable
+private fun WelcomePanel(app: App) {
+    var fr by remember { mutableStateOf(app.prefs.welcomeFr) }
+    var ru by remember { mutableStateOf(app.prefs.welcomeRu) }
+    var shown by remember { mutableStateOf(false) }
+    val defFr = stringResource(R.string.welcome_message_fr_default)
+    val defRu = stringResource(R.string.welcome_message_ru_default)
+    Panel(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionTitle(stringResource(R.string.welcome_settings_title))
+            Text(stringResource(R.string.welcome_settings_sub), color = Po.Muted, fontSize = 15.sp)
+            androidx.compose.material3.OutlinedTextField(fr.ifBlank { defFr }, { fr = it; app.prefs.welcomeFr = if (it == defFr) "" else it },
+                label = { Text("Français") }, modifier = Modifier.fillMaxWidth(), minLines = 3,
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedTextColor = Po.Text, unfocusedTextColor = Po.Text,
+                    focusedBorderColor = Po.Gold, unfocusedBorderColor = Po.Stroke, focusedLabelColor = Po.Gold, unfocusedLabelColor = Po.Muted))
+            androidx.compose.material3.OutlinedTextField(ru.ifBlank { defRu }, { ru = it; app.prefs.welcomeRu = if (it == defRu) "" else it },
+                label = { Text("Русский") }, modifier = Modifier.fillMaxWidth(), minLines = 3,
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedTextColor = Po.Text, unfocusedTextColor = Po.Text,
+                    focusedBorderColor = Po.Gold, unfocusedBorderColor = Po.Stroke, focusedLabelColor = Po.Gold, unfocusedLabelColor = Po.Muted))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip(stringResource(R.string.welcome_settings_replay), selected = false) {
+                    app.prefs.welcomed = false; app.prefs.welcomeStep = 0; shown = true
+                }
+            }
+            if (shown) Text(stringResource(R.string.welcome_settings_replay_done), color = Po.Gold, fontSize = 15.sp)
         }
     }
 }

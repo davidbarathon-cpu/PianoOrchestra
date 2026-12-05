@@ -878,8 +878,11 @@ private fun PlayerView(app: App, lang: String, song: Song, entryId: String, onBa
             }
         }
         Spacer(Modifier.height(12.dp))
-        PianoKeyboard(live = keys, guide = if (noHints) emptySet() else guide, noteNames = names,
-            onNoteOn = { app.screenNoteOn(it) }, onNoteOff = { app.screenNoteOff(it) })
+        Box {
+            PianoKeyboard(live = keys, guide = if (noHints) emptySet() else guide, noteNames = names,
+                onNoteOn = { app.screenNoteOn(it) }, onNoteOff = { app.screenNoteOff(it) })
+            PedalBadge(app, Modifier.align(Alignment.TopEnd).padding(8.dp))
+        }
     }
 }
 

@@ -256,7 +256,10 @@ fun ScoreView(app: App, lang: String, entry: SongLibrary.Entry, onBack: () -> Un
                 }
             }
         }
-        PianoKeyboard(live = keys, guide = if (noHints) emptySet() else guide, noteNames = names, height = 120.dp,
-            onNoteOn = { app.screenNoteOn(it) }, onNoteOff = { app.screenNoteOff(it) })
+        Box {
+            PianoKeyboard(live = keys, guide = if (noHints) emptySet() else guide, noteNames = names, height = 120.dp,
+                onNoteOn = { app.screenNoteOn(it) }, onNoteOff = { app.screenNoteOff(it) })
+            PedalBadge(app, Modifier.align(Alignment.TopEnd).padding(8.dp))
+        }
     }
 }

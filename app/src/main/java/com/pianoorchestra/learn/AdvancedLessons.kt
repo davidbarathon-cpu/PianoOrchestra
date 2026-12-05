@@ -453,5 +453,13 @@ object AdvancedLessons {
             "La basse obstinée de huit notes à gauche, et à droite deux variations : la ligne en blanches qui descend, puis les accords brisés en croches. Fais chanter la basse, elle porte tout le morceau.",
             "Остинатный бас из восьми нот в левой руке, а в правой — две вариации: нисходящая линия половинными и ломаные аккорды восьмыми. Пусть бас поёт — на нём держится вся пьеса.",
             72, emptyList(), "D:2 A:2 Bm:2 F#m:2 G:2 D:2 G:2 A:2 D:2 A:2 Bm:2 F#m:2 G:2 D:2 G:2 A:2 D:4", bass = false, gen = ::canon),
+        Lesson("A28", 11, "Greensleeves (air anglais)", "«Greensleeves» (английская песня)",
+            "L’air anglais du XVIᵉ siècle, en la mineur, à 6/8 (écrit ici à 3/4 en croches). La main droite chante avec ses rythmes pointés, la main gauche pose la basse en noires pointées ; le sol dièse donne la couleur ancienne.",
+            "Английская песня XVI века, ля минор, на 6/8 (здесь записана на 3/4 восьмыми). Правая рука поёт с пунктирным ритмом, левая ставит бас четвертями с точкой; соль-диез даёт старинную окраску.",
+            100, listOf(
+                "R:5/2 A4:1/2 C5:1 D5:1/2 E5:3/4 F5:1/4 E5:1/2 D5:1 B4:1/2 G4:3/4 A4:1/4 B4:1/2 C5:1 A4:1/2 A4:3/4 G#4:1/4 A4:1/2 B4:1 G#4:1/2 E4:1 A4:1/2 " +
+                    "C5:1 D5:1/2 E5:3/4 F5:1/4 E5:1/2 D5:1 B4:1/2 G4:3/4 A4:1/4 B4:1/2 C5:3/4 B4:1/4 A4:1/2 G#4:3/4 F#4:1/4 G#4:1/2 A4:3/2 A4:3/2",
+                "R:3 A2:3/2 E3:3/2 G2:3/2 D3:3/2 A2:3/2 E3:3/2 E2:3/2 B2:3/2 A2:3/2 E3:3/2 G2:3/2 D3:3/2 A2:3/2 E2:3/2 A2:3"),
+            "-:3 Am:3 G:3 Am:3 E:3 Am:3 G:3 Am:3/2 E:3/2 Am:3", bass = false, beatsPerBar = 3),
     )
 }

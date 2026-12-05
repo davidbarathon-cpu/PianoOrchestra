@@ -28,7 +28,11 @@ class Progress(private val dir: File) {
         val points = ArrayList<Point>()
     }
 
+    /** Un enregistrement de Bermet et son bilan (s'il y en a un). */
+    class Take(val id: String, val title: String, val time: Long, val accuracy: Int, val stars: Int, val songId: String)
+
     private val file get() = File(dir, FILE)
+    private val takes = ArrayList<Take>()
     private val pieces = LinkedHashMap<String, Piece>()
     private val days = LinkedHashMap<String, Double>()
     var version = 0
@@ -47,6 +51,47 @@ class Progress(private val dir: File) {
 
     @Synchronized fun title(id: String): String? = pieces[id]?.title
 
+    /** Les morceaux joués, les plus récents d'abord (sans les déchiffrages, comptés à part). */
+    @Synchronized fun playedPieces(): List<Pair<String, Piece>> =
+        pieces.entries.filter { it.value.plays > 0 }.map { it.key to it.value }.sortedByDescending { it.second.last }
+
+    /** Les minutes jouées par semaine (du lundi au dimanche), les [n] dernières, la plus ancienne d'abord. */
+    @Synchronized fun weeks(n: Int, now: Long = System.currentTimeMillis()): List<Pair<Long, Int>> {
+        val cal = java.util.Calendar.getInstance()
+        cal.timeInMillis = now
+        cal.firstDayOfWeek = java.util.Calendar.MONDAY
+        cal.set(java.util.Calendar.HOUR_OF_DAY, 12)
+        while (cal.get(java.util.Calendar.DAY_OF_WEEK) != java.util.Calendar.MONDAY) cal.add(java.util.Calendar.DAY_OF_MONTH, -1)
+        val out = ArrayList<Pair<Long, Int>>()
+        cal.add(java.util.Calendar.DAY_OF_MONTH, -7 * (n - 1))
+        repeat(n) {
+            val start = cal.timeInMillis
+            var sec = 0.0
+            repeat(7) { sec += days[day(cal.timeInMillis)] ?: 0.0; cal.add(java.util.Calendar.DAY_OF_MONTH, 1) }
+            out.add(start to (sec / 60).toInt())
+        }
+        return out
+    }
+
+    /** Minutes jouées en tout. */
+    @Synchronized fun totalMinutes(): Int = (days.values.sum() / 60).toInt()
+
+    /** Toutes les étoiles gagnées (la meilleure de chaque morceau). */
+    @Synchronized fun totalStars(): Int = pieces.values.sumOf { it.stars }
+
+    /** Ses enregistrements, les plus récents d'abord. */
+    @Synchronized fun takes(): List<Take> = takes.sortedByDescending { it.time }
+
+    /** Garde le bilan d'un enregistrement. */
+    @Synchronized fun attachTake(t: Take) {
+        takes.removeAll { it.id == t.id }
+        takes.add(t)
+        while (takes.size > 200) takes.remove(takes.minByOrNull { it.time }!!)
+        save()
+    }
+
+    @Synchronized fun forgetTake(id: String) { if (takes.removeAll { it.id == id }) save() }
+
     /** Minutes jouées aujourd'hui. */
     @Synchronized fun minutesToday(now: Long = System.currentTimeMillis()): Int = ((days[day(now)] ?: 0.0) / 60).toInt()
 
@@ -64,7 +109,7 @@ class Progress(private val dir: File) {
         val p = pieces.getOrPut(id) { Piece(title) }
         p.title = title
         p.plays++
-        p.last = now
+        p.last = maxOf(p.last, now)
         p.stars = maxOf(p.stars, r.stars)
         p.accuracy = maxOf(p.accuracy, r.accuracy)
         p.sessions.add(Session(now, r.accuracy, r.stars, r.tempo, r.seconds))
@@ -98,7 +143,7 @@ class Progress(private val dir: File) {
     private fun day(t: Long) = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(t))
 
     private fun load() {
-        pieces.clear(); days.clear()
+        pieces.clear(); days.clear(); takes.clear()
         val m = runCatching { Json.parse(file.readText()) as? Map<*, *> }.getOrNull() ?: return
         (m["morceaux"] as? Map<*, *>)?.forEach { (k, v) ->
             val id = k as? String ?: return@forEach
@@ -122,6 +167,11 @@ class Progress(private val dir: File) {
             pieces[id] = p
         }
         (m["jours"] as? Map<*, *>)?.forEach { (k, v) -> if (k is String && v is Double) days[k] = v }
+        (m["prises"] as? List<*>)?.forEach { x ->
+            val t = x as? Map<*, *> ?: return@forEach
+            takes.add(Take(t["id"] as? String ?: return@forEach, t["titre"] as? String ?: "", (t["t"] as? Double)?.toLong() ?: 0,
+                (t["p"] as? Double)?.toInt() ?: 0, (t["e"] as? Double)?.toInt() ?: 0, t["morceau"] as? String ?: ""))
+        }
     }
 
     private fun save() {
@@ -135,7 +185,9 @@ class Progress(private val dir: File) {
             })
             append("},\n\"jours\":{")
             append(days.entries.toList().takeLast(400).joinToString(",") { "${q(it.key)}:${num(it.value)}" })
-            append("}}\n")
+            append("},\n\"prises\":[")
+            append(takes.joinToString(",") { "{\"id\":${q(it.id)},\"titre\":${q(it.title)},\"t\":${it.time},\"p\":${it.accuracy},\"e\":${it.stars},\"morceau\":${q(it.songId)}}" })
+            append("]}\n")
         }
         val tmp = File(dir, ".$FILE.tmp")
         tmp.writeText(text)
