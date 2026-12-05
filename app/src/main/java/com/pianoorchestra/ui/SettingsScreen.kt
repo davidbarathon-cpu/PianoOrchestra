@@ -356,7 +356,7 @@ private fun SyncPanel(app: App) {
             Text(stringResource(R.string.sync_sub), color = Po.Muted, fontSize = 15.sp)
             Text(stringResource(R.string.sync_values, latency, offset), color = Po.Text, fontSize = 17.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Chip(stringResource(if (running) R.string.sync_running else R.string.sync_start), selected = true) {
+                Chip(stringResource(if (running) R.string.sync_running else R.string.calib_start), selected = true) {
                     if (running) return@Chip
                     running = true
                     result = null

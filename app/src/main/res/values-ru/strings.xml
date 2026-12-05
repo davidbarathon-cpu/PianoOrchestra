@@ -422,7 +422,7 @@
     <string name="sync_title">Синхронизация с пианино</string>
     <string name="sync_sub">Чтобы отчёт правильно оценивал ритм. Подключи пианино, нажми «Калибровать»: после четырёх вступительных щелчков сыграй «до» на каждый из восьми следующих.</string>
     <string name="sync_values">Задержка звука: %1$d мс · смещение пианино: %2$d мс</string>
-    <string name="sync_start">Калибровать</string>
+    <string name="calib_start">Калибровать</string>
     <string name="sync_running">Играй «до» на каждый щелчок…</string>
     <string name="sync_done">Готово: смещение пианино %d мс.</string>
     <string name="sync_failed">Слишком мало нот: проверь кабель и попробуй снова.</string>
