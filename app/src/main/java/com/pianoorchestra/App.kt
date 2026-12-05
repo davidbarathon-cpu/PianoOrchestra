@@ -11,6 +11,7 @@ import com.pianoorchestra.midi.MidiInput
 import com.pianoorchestra.player.SongPlayer
 import com.pianoorchestra.update.Updater
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 
 /** Les réglages, gardés sur la tablette. */
@@ -40,6 +41,10 @@ class Prefs(context: Context) {
     var decor: String
         get() = sp.getString("decor", "laque") ?: "laque"
         set(v) { sp.edit().putString("decor", v).apply() }
+    /** L'orchestre joué par l'instrument branché (MIDI) au lieu de la tablette. */
+    var externalSound: Boolean
+        get() = sp.getBoolean("external_sound", false)
+        set(v) { sp.edit().putBoolean("external_sound", v).apply() }
     /** L'accueil du premier lancement a été vu ; l'étape où elle en est. */
     var welcomed: Boolean
         get() = sp.getBoolean("welcomed", false)
@@ -208,7 +213,8 @@ class App : Application() {
         catalog = com.pianoorchestra.library.Catalog(this, library)
         updater = Updater(this)
         audio = AudioEngine(this)
-        player.outputLatency = { audio.outputLatency }
+        // le son par l'instrument n'a pas le retard de la sortie audio de la tablette
+        player.outputLatency = { if (synth?.external != null) 0.0 else audio.outputLatency }
         player.inputOffset = prefs.inputOffsetMs / 1000.0
 
         midi.addListener { s, a, b ->
@@ -226,6 +232,10 @@ class App : Application() {
             }
         }
         midi.start()
+        // l'instrument qui arrive ou s'en va : l'orchestre change de haut-parleurs
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+            midi.canSend.collect { applyExternal() }
+        }
         player.onRecorded = { bytes, title -> saveTake(bytes, title) }
         player.onReport = { r ->
             lastReport = r to System.currentTimeMillis()
@@ -256,6 +266,7 @@ class App : Application() {
                 s.sendOn(0xC0, echoChannel, prefs.echoProgram, 0)
                 synth = s
                 applyOutput()
+                applyExternal()
                 audio.start(s)
                 _soundState.value = SoundState.READY
             } catch (e: Throwable) {
@@ -263,6 +274,22 @@ class App : Application() {
                 _soundState.value = SoundState.ERROR
             }
         }.start()
+    }
+
+    /** L'orchestre par l'instrument branché (MIDI) plutôt que par la tablette, si c'est choisi et possible. */
+    fun applyExternal() {
+        val s = synth ?: return
+        val want = prefs.externalSound && midi.canSend.value
+        val now = s.external != null
+        if (want == now) return
+        s.allNotesOff()
+        if (want) {
+            s.silenceExternal { a, b, c -> midi.send(a, b, c) }
+            s.external = { a, b, c -> midi.send(a, b, c) }
+        } else {
+            s.external?.let { s.silenceExternal(it) }
+            s.external = null
+        }
     }
 
     fun applyOutput() {

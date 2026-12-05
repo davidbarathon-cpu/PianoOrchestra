@@ -130,6 +130,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                     Text(stringResource(R.string.audio_output_hint), color = Po.Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
                 }
             }
+            ExternalSoundPanel(app)
             SyncPanel(app)
             WelcomePanel(app)
             AiPanel(app)
@@ -419,6 +420,26 @@ private fun WelcomePanel(app: App) {
                 }
             }
             if (shown) Text(stringResource(R.string.welcome_settings_replay_done), color = Po.Gold, fontSize = 15.sp)
+        }
+    }
+}
+
+/** L'orchestre joué par l'instrument branché : ses sons et ses haut-parleurs, par le câble USB (MIDI). */
+@Composable
+fun ExternalSoundPanel(app: App, modifier: Modifier = Modifier.fillMaxWidth()) {
+    val canSend by app.midi.canSend.collectAsState()
+    val device by app.midi.deviceName.collectAsState()
+    var on by remember { mutableStateOf(app.prefs.externalSound) }
+    Panel(modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SectionTitle(stringResource(R.string.external_title))
+            SwitchRow(stringResource(R.string.external_switch),
+                if (device == null) stringResource(R.string.external_no_device)
+                else if (!canSend) stringResource(R.string.external_cannot, device!!)
+                else stringResource(R.string.external_device, device!!), on) {
+                on = it; app.prefs.externalSound = it; app.applyExternal()
+            }
+            Text(stringResource(R.string.external_hint), color = Po.Muted, fontSize = 14.sp, lineHeight = 19.sp)
         }
     }
 }

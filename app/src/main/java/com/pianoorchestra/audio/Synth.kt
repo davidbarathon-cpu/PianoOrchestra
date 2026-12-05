@@ -64,6 +64,23 @@ class Synth(private val sf: SoundFont, val sampleRate: Int) {
     val channelMix = FloatArray(CHANNELS) { 1f }
 
     @Volatile var masterGain = 0.7f
+
+    /**
+     * L'orchestre joué par l'instrument branché (son propre son, ses haut-parleurs) : les 16 canaux MIDI partent
+     * vers lui au lieu d'être rendus ici. Le canal de la tablette (écho, clavier à l'écran) reste ici.
+     * Le canal 1 est réservé au piano lui-même (sa voix principale) : ce qu'on y jouerait part sur le canal 15.
+     */
+    @Volatile var external: ((Int, Int, Int) -> Unit)? = null
+    private val sentOn = Array(16) { BooleanArray(128) }
+
+    /** Coupe toutes les notes envoyées à l'instrument (en passant d'un son à l'autre). */
+    fun silenceExternal(out: (Int, Int, Int) -> Unit) {
+        for (c in 0 until 16) {
+            val ch = if (c == 0) 14 else c
+            out(0xB0 or ch, 64, 0); out(0xB0 or ch, 123, 0)
+            java.util.Arrays.fill(sentOn[c], false)
+        }
+    }
     @Volatile var sequencer: Sequencer? = null
 
     private val reverb = Reverb(sampleRate)
@@ -111,6 +128,22 @@ class Synth(private val sf: SoundFont, val sampleRate: Int) {
 
     private fun handleOn(kind: Int, ch: Int, d1: Int, d2: Int) {
         if (ch >= CHANNELS) return
+        val ext = external
+        if (ext != null && ch < 16) {
+            val oc = if (ch == 0) 14 else ch
+            when (kind) {
+                0x90 -> if (d2 > 0) {
+                    // les pistes coupées (mixeur) ne partent pas ; le volume du mixeur règle la force
+                    val mix = channelMix[ch]
+                    if (mix > 0.01f) { ext(0x90 or oc, d1, (d2 * mix).toInt().coerceIn(1, 127)); sentOn[ch][d1] = true }
+                } else if (sentOn[ch][d1]) { ext(0x80 or oc, d1, 0); sentOn[ch][d1] = false }
+                0x80 -> if (sentOn[ch][d1]) { ext(0x80 or oc, d1, 0); sentOn[ch][d1] = false }
+                0xC0 -> ext(0xC0 or oc, d1, 0)
+                0xE0, 0xB0 -> ext(kind or oc, d1, d2)
+            }
+            if (kind == 0xB0 && (d1 == 123 || d1 == 120)) java.util.Arrays.fill(sentOn[ch], false)
+            if (kind != 0xC0 && kind != 0xB0) return
+        }
         val c = channels[ch]
         when (kind) {
             0x90 -> if (d2 > 0) noteOn(ch, d1, d2) else noteOff(ch, d1)

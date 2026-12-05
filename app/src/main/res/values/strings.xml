@@ -473,4 +473,11 @@
     <string name="progress_takes">Mes enregistrements</string>
     <string name="progress_take_line">%1$d %% · %2$s</string>
     <string name="pedal_badge">Pédale</string>
+    <string name="external_title">Orchestre joué par l’instrument</string>
+    <string name="external_switch">Le son sort de l’instrument</string>
+    <string name="external_short">L’orchestre joue avec les sons et les haut-parleurs de l’instrument branché.</string>
+    <string name="external_no_device">Aucun instrument branché.</string>
+    <string name="external_device">%s : l’orchestre joue avec ses sons et ses haut-parleurs.</string>
+    <string name="external_cannot">%s ne reçoit pas de notes par ce câble.</string>
+    <string name="external_hint">Par le câble USB (MIDI), l’instrument joue lui-même les parties de l’orchestre, sans retard. Idéal pour un clavier arrangeur (Yamaha PSR…) : ses sons General MIDI sont faits pour ça. Sur le Kawai ES-520, qui a peu de sons, préfère un câble jack de la tablette vers son entrée LINE IN.</string>
 </resources>

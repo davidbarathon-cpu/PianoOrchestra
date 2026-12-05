@@ -464,4 +464,11 @@
     <string name="progress_takes">Мои записи</string>
     <string name="progress_take_line">%1$d %% · %2$s</string>
     <string name="pedal_badge">Педаль</string>
+    <string name="external_title">Оркестр звучит из инструмента</string>
+    <string name="external_switch">Звук идёт из инструмента</string>
+    <string name="external_short">Оркестр играет звуками и через динамики подключённого инструмента.</string>
+    <string name="external_no_device">Инструмент не подключён.</string>
+    <string name="external_device">%s: оркестр играет его звуками и через его динамики.</string>
+    <string name="external_cannot">%s не принимает ноты по этому кабелю.</string>
+    <string name="external_hint">По USB-кабелю (MIDI) инструмент сам играет партии оркестра, без задержки. Идеально для синтезатора с автоаккомпанементом (Yamaha PSR…): его звуки General MIDI для этого и созданы. На Kawai ES-520, где мало звуков, лучше кабель jack от планшета в его вход LINE IN.</string>
 </resources>

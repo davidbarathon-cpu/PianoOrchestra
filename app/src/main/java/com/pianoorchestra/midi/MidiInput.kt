@@ -36,6 +36,22 @@ class MidiInput(context: Context) {
 
     private var device: MidiDevice? = null
     private var port: MidiOutputPort? = null
+    /** Le port pour envoyer des notes à l'instrument (s'il en accepte). */
+    @Volatile private var sendPort: android.media.midi.MidiInputPort? = null
+    private val _canSend = MutableStateFlow(false)
+    /** L'instrument connecté peut-il jouer les notes qu'on lui envoie ? */
+    val canSend: StateFlow<Boolean> = _canSend
+    private val out = ByteArray(3)
+
+    /** Envoie un message MIDI à l'instrument (depuis n'importe quel fil). */
+    fun send(status: Int, d1: Int, d2: Int) {
+        val p = sendPort ?: return
+        val len = if ((status and 0xF0) == 0xC0 || (status and 0xF0) == 0xD0) 2 else 3
+        synchronized(out) {
+            out[0] = status.toByte(); out[1] = (d1 and 0x7F).toByte(); out[2] = (d2 and 0x7F).toByte()
+            try { p.send(out, 0, len) } catch (_: Exception) {}
+        }
+    }
     private var info: MidiDeviceInfo? = null
 
     private val parser = MidiStreamParser { s, a, b -> for (l in listeners) l.onMidi(s, a, b) }
@@ -91,6 +107,8 @@ class MidiInput(context: Context) {
             p.connect(receiver)
             device = dev
             port = p
+            if (target.inputPortCount > 0) sendPort = runCatching { dev.openInputPort(0) }.getOrNull()
+            _canSend.value = sendPort != null
             info = target
             _deviceName.value = nameOf(target)
             Log.i("PianoOrchestra", "MIDI connecté : ${nameOf(target)}")
@@ -100,6 +118,9 @@ class MidiInput(context: Context) {
     private fun close() {
         try { port?.disconnect(receiver) } catch (_: Exception) {}
         try { port?.close() } catch (_: Exception) {}
+        try { sendPort?.close() } catch (_: Exception) {}
+        sendPort = null
+        _canSend.value = false
         try { device?.close() } catch (_: Exception) {}
         port = null
         device = null

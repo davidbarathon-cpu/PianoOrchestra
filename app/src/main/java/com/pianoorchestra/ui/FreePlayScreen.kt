@@ -190,6 +190,12 @@ fun FreePlayScreen(app: App, lang: String, onBack: () -> Unit, onIdea: () -> Uni
                             }
                             SwitchRow(stringResource(R.string.sync_start), stringResource(R.string.sync_start_sub), st.armed) { app.band.setArmed(it) }
                             SwitchRow(stringResource(R.string.left_hand), stringResource(R.string.left_hand_sub), st.leftHandOnly) { app.band.setLeftHandOnly(it) }
+                            // l'orchestre par les haut-parleurs du piano (ou du synthé) branché
+                            val canSend by app.midi.canSend.collectAsState()
+                            var ext by remember { mutableStateOf(app.prefs.externalSound) }
+                            if (canSend) SwitchRow(stringResource(R.string.external_switch), stringResource(R.string.external_short), ext) {
+                                ext = it; app.prefs.externalSound = it; app.applyExternal()
+                            }
                         }
                     }
                 }
