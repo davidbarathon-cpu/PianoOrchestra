@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -66,8 +67,11 @@ fun LessonsScreen(app: App, lang: String, onBack: () -> Unit, onOpen: (String) -
         ) {
             // la régularité : jours d'affilée, minutes jouées aujourd'hui
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.lessons_sub), color = Po.Muted, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                // le texte, puis la régularité (à côté sur tablette, dessous sur téléphone)
+                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.lessons_sub), color = Po.Muted, fontSize = 16.sp,
+                        modifier = Modifier.widthIn(max = 760.dp).align(Alignment.CenterVertically))
                     val streak = progress.streak()
                     if (streak > 0) StatPill(Icons.Rounded.LocalFireDepartment, stringResource(R.string.lessons_streak, streak))
                     StatPill(Icons.Rounded.Timer, stringResource(R.string.lessons_today, progress.minutesToday()))
@@ -153,21 +157,20 @@ private fun SightCard(app: App, lang: String, defaultLevel: Int, onStart: (Int) 
         Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), strong = true).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionTitle(stringResource(R.string.sight_title), Modifier.weight(1f))
-            val best = app.progress.piece("sight:$lv")
-            if (best != null) {
-                Text(stringResource(R.string.sight_best, best.accuracy, best.plays), color = Po.Muted, fontSize = 14.sp)
-                Spacer(Modifier.width(8.dp))
+        SectionTitle(stringResource(R.string.sight_title))
+        app.progress.piece("sight:$lv")?.let { best ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 StarsRow(best.stars, 20.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.sight_best, best.accuracy, best.plays), color = Po.Muted, fontSize = 14.sp)
             }
         }
         Text(stringResource(R.string.sight_sub), color = Po.Muted, fontSize = 15.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((n, label) in listOf(1 to R.string.sight_level_1, 2 to R.string.sight_level_2, 3 to R.string.sight_level_3)) {
                 Chip(stringResource(label), selected = lv == n) { lv = n }
             }
-            Spacer(Modifier.weight(1f))
             GlassPill(stringResource(R.string.sight_new), Icons.Rounded.AutoAwesome) { onStart(lv) }
         }
         Text(stringResource(when (lv) { 1 -> R.string.sight_level_1_sub; 2 -> R.string.sight_level_2_sub; else -> R.string.sight_level_3_sub }),

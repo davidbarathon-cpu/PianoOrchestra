@@ -633,6 +633,28 @@ private fun PlayerView(app: App, lang: String, song: Song, entryId: String, onBa
             }
             val controls: @Composable (Modifier) -> Unit = { m ->
                 Column(m, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    // le temps, le tempo, l'état et l'accord : des lignes de hauteur fixe, rien ne bouge quand l'accord change
+                    val info: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+                                Column(Modifier.weight(1f)) {
+                                    Text("${MusicText.time(state.position)} / ${MusicText.time(song.duration)}", color = Po.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    Text(stringResource(R.string.song_info, (song.bpm * state.tempo).toInt(), "${song.beatsPerBar}/4"), color = Po.Muted, fontSize = 16.sp, maxLines = 1)
+                                    Box(Modifier.height(24.dp)) {
+                                        when {
+                                            state.recording -> Text(stringResource(R.string.recording), color = Po.Danger, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                            state.waiting -> Text(stringResource(R.string.waiting), color = Po.Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                            section != null -> Text(MusicText.section(section.name, lang), color = Po.Teal, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                }
+                                // l'accord du moment, en grand, et le suivant
+                                if (song.chords.isNotEmpty()) {
+                                    Column(Modifier.width(if (wide) 130.dp else 96.dp).height(72.dp), horizontalAlignment = Alignment.End) {
+                                        if (chordNow != null) Text(MusicText.chord(ChordName.transpose(chordNow.name, transpose), lang), color = Po.Gold,
+                                            fontSize = if (wide) 34.sp else 28.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip)
+                                        if (chordNext != null) Text("→ " + MusicText.chord(ChordName.transpose(chordNext.name, transpose), lang), color = Po.Muted, fontSize = 18.sp, maxLines = 1)
+                                    }
+                                }
+                    }
                     // lecture
                     Panel(Modifier.fillMaxWidth()) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -660,28 +682,10 @@ private fun PlayerView(app: App, lang: String, song: Song, entryId: String, onBa
                                     contentAlignment = Alignment.Center
                                 ) { Icon(Icons.Rounded.FiberManualRecord, stringResource(R.string.record),
                                     tint = if (state.recording) Po.Text else Po.Danger, modifier = Modifier.size(30.dp)) }
-                                Spacer(Modifier.width(16.dp))
-                                // des lignes de hauteur fixe : rien ne bouge quand l'accord ou la section changent
-                                Column(Modifier.weight(1f)) {
-                                    Text("${MusicText.time(state.position)} / ${MusicText.time(song.duration)}", color = Po.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                    Text(stringResource(R.string.song_info, (song.bpm * state.tempo).toInt(), "${song.beatsPerBar}/4"), color = Po.Muted, fontSize = 16.sp, maxLines = 1)
-                                    Box(Modifier.height(24.dp)) {
-                                        when {
-                                            state.recording -> Text(stringResource(R.string.recording), color = Po.Danger, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                            state.waiting -> Text(stringResource(R.string.waiting), color = Po.Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                            section != null -> Text(MusicText.section(section.name, lang), color = Po.Teal, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        }
-                                    }
-                                }
-                                // l'accord du moment, en grand, et le suivant
-                                if (song.chords.isNotEmpty()) {
-                                    Column(Modifier.width(if (wide) 130.dp else 96.dp).height(72.dp), horizontalAlignment = Alignment.End) {
-                                        if (chordNow != null) Text(MusicText.chord(ChordName.transpose(chordNow.name, transpose), lang), color = Po.Gold,
-                                            fontSize = if (wide) 34.sp else 28.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip)
-                                        if (chordNext != null) Text("→ " + MusicText.chord(ChordName.transpose(chordNext.name, transpose), lang), color = Po.Muted, fontSize = 18.sp, maxLines = 1)
-                                    }
-                                }
+                                if (wide) { Spacer(Modifier.width(16.dp)); info() }
                             }
+                            // sur téléphone : le temps et l'accord sous les boutons (sinon le temps disparaissait)
+                            if (!wide) Row(verticalAlignment = Alignment.CenterVertically) { info() }
                             Slider(
                                 value = seeking ?: (state.position / song.duration.coerceAtLeast(0.1)).toFloat().coerceIn(0f, 1f),
                                 onValueChange = { seeking = it },
