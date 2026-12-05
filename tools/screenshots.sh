@@ -15,11 +15,27 @@ PKG=com.pianoorchestra
 shot() {  # nom, extras…
   local name=$1; shift
   timeout 60 adb wait-for-device || { echo "émulateur perdu"; return; }
+
   timeout 60 adb shell am start -S -W -n $PKG/.MainActivity "$@" > /dev/null
   sleep "${WAIT:-6}"
   timeout 30 adb exec-out screencap -p > "shots/$name.png"
   echo "capture $name"
 }
+
+# « téléphone » : un deuxième appareil virtuel au format téléphone (redimensionner la tablette la faisait planter)
+if [ "${2:-tablette}" = "telephone" ]; then
+  shot "telephone-fr-1-accueil" --es po_lang fr --es po_screen home
+  shot "telephone-fr-2-clavier" --es po_lang fr --es po_screen keyboard
+  WAIT=12 shot "telephone-fr-4-composition" --es po_lang fr --es po_screen composer --es po_compose 3
+  WAIT=10 shot "telephone-fr-3-groupe" --es po_lang fr --ei po_song 0
+  WAIT=8 shot "telephone-fr-5-cours" --es po_lang fr --es po_screen lessons
+  WAIT=10 shot "telephone-fr-6-lecon" --es po_lang fr --es po_open lesson:L09
+  WAIT=10 shot "telephone-fr-7-pistes" --es po_lang fr --ei po_song 1
+  WAIT=10 shot "telephone-fr-8-bilan" --es po_lang fr --ei po_song 1 --ez po_report true
+  WAIT=8 shot "telephone-ru-5-cours" --es po_lang ru --es po_screen lessons
+  timeout 60 adb logcat -d > shots/logcat-telephone.txt
+  exit 0
+fi
 
 for lang in fr ru; do
   WAIT=10 shot "tablette-${lang}-1-accueil" --es po_lang $lang --es po_screen home
@@ -92,18 +108,6 @@ adb shell am start -S -W -n $PKG/.MainActivity --es po_lang fr --ei po_song 1 --
 sleep 14
 adb exec-out screencap -p > "shots/tablette-fr-6-en-lecture.png"
 
-# format téléphone (même appareil, écran redimensionné)
-adb shell wm size 1080x2340
-adb shell wm density 420
-sleep 3
-shot "telephone-fr-1-accueil" --es po_lang fr --es po_screen home
-shot "telephone-fr-2-clavier" --es po_lang fr --es po_screen keyboard
-WAIT=12 shot "telephone-fr-4-composition" --es po_lang fr --es po_screen composer --es po_compose 3
-WAIT=10 shot "telephone-fr-3-groupe" --es po_lang fr --ei po_song 0
-WAIT=8 shot "telephone-fr-5-cours" --es po_lang fr --es po_screen lessons
-WAIT=10 shot "telephone-fr-6-lecon" --es po_lang fr --es po_open lesson:L09
-adb shell wm size reset
-adb shell wm density reset
 
 timeout 60 adb logcat -d > shots/logcat.txt
 grep -E "PianoOrchestra|AndroidRuntime" shots/logcat.txt | tail -60

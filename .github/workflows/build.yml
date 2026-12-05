@@ -113,6 +113,47 @@ jobs:
           git -c user.name="Piano Orchestra" -c user.email="ci@pianoorchestra" commit -qm "Captures de la version 0.1.${{ github.run_number }}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" captures
 
+  phone:
+    name: Captures sur téléphone virtuel
+    needs: [build, screenshots]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: out
+
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Téléphone virtuel
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
+          script: bash tools/screenshots.sh out telephone
+
+      - name: Ajouter aux captures (branche « captures »)
+        if: always()
+        run: |
+          [ -d shots ] || exit 0
+          git clone -q --depth 1 -b captures "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" cap || exit 0
+          cp shots/* cap/
+          cd cap
+          git add -A
+          git -c user.name="Piano Orchestra" -c user.email="ci@pianoorchestra" commit -qm "Captures téléphone de la version 0.1.${{ github.run_number }}" || exit 0
+          git push -q origin captures
+
   release:
     name: Publier la mise à jour
     needs: [build, screenshots]
