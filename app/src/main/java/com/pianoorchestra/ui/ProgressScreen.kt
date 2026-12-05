@@ -100,7 +100,7 @@ fun ProgressScreen(app: App, lang: String, onBack: () -> Unit, onOpen: (String) 
             }
             if (pieces.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle(stringResource(R.string.progress_pieces_title), Modifier.padding(top = 6.dp)) }
-                items(pieces, key = { it.first }) { (id, p) ->
+                items(pieces, key = { "p:" + it.first }) { (id, p) ->
                     val title = entries[id]?.title(lang) ?: com.pianoorchestra.learn.Lessons.byId(id)?.title(lang) ?: p.title
                     Row(
                         Modifier.fillMaxWidth().glass(RoundedCornerShape(22.dp))
@@ -136,7 +136,7 @@ fun ProgressScreen(app: App, lang: String, onBack: () -> Unit, onOpen: (String) 
             }
             if (takes.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle(stringResource(R.string.progress_takes), Modifier.padding(top = 6.dp)) }
-                items(takes, key = { it.id }) { t ->
+                items(takes, key = { "t:" + it.id }) { t ->
                     Row(
                         Modifier.fillMaxWidth().glass(RoundedCornerShape(22.dp)).clickable { onOpen(t.id) }.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
