@@ -52,6 +52,9 @@ object Arranger {
         var bar0 = 0
         val scale = if (plan.minor) intArrayOf(0, 2, 3, 5, 7, 8, 10) else intArrayOf(0, 2, 4, 5, 7, 9, 11)
         val mels = melodies(plan)
+        // pour l'orchestre (cordes, réponses, violoncelle) : les mesures jouées et la mélodie en secondes
+        val orchBars = ArrayList<Orchestra.Bar>()
+        val orchMel = ArrayList<Orchestra.Mel>()
 
         plan.parts.forEachIndexed { pi, part ->
             val t0 = bar0 * beats * beat
@@ -74,6 +77,7 @@ object Arranger {
                 val names = (part.chords.getOrNull(b) ?: "").split(' ').filter { it.isNotBlank() }
                 val chords = names.mapNotNull { ChordName.parse(it) }.ifEmpty { listOf(Chord(plan.key, if (plan.minor) intArrayOf(0, 3, 7) else intArrayOf(0, 4, 7), "") to null) }
                 fun chordAtStep(s: Int) = chords[(s * chords.size) / style.steps]
+                orchBars.add(Orchestra.Bar(barStart, pi, chords.map { it.first }))
                 val lastBar = b == part.bars - 1
                 val fill = lastBar && next != null && next.energy >= part.energy && part.drums && part.energy >= 2
                 for (s in 0 until style.steps) {
@@ -174,10 +178,18 @@ object Arranger {
                 for (n in notes) {
                     if (n.bar >= part.bars) continue
                     val t = t0 + (n.bar * beats + n.beat) * beat
+                    orchMel.add(Orchestra.Mel(t, n.length * beat * 0.95, n.pitch, pi))
                     on(MEL, t, n.pitch, 88 + part.energy * 6 + (if (n.beat % 1.0 == 0.0) 4 else 0), n.length * beat * 0.95)
                 }
             }
             bar0 += part.bars
+        }
+        // l'orchestre : cordes legato aux refrains, réponses quand la mélodie respire, contre-chant du violoncelle
+        for (o in Orchestra.write(plan, orchBars, orchMel, beat, beats)) {
+            curPart = o.part
+            curEnergy = plan.parts[o.part].energy
+            curBar = orchBars.lastOrNull { it.start <= o.t + 1e-6 }?.start ?: 0.0
+            on(o.ch, o.t, o.n, o.v, o.len)
         }
         // la fin : un dernier accord tenu, une cymbale
         val end = bar0 * beats * beat
@@ -207,12 +219,15 @@ object Arranger {
             l.add(MidiWriter.Event(x.t + x.len.coerceAtLeast(0.03), 0x80, x.n, 0))
         }
         for (l in ev.values) l.sortBy { it.time }
+        val responder = Orchestra.responder(plan.style, plan.seed, plan.melodyProgram)
         val programs = mapOf(MEL to plan.melodyProgram, PIANO to 0, BASS to style.bassProgram, PAD to (if (style.padProgram >= 0) style.padProgram else 48),
-            GTR to style.compProgram, LAYER to maxOf(style.layerProgram, 61), DRUMS to 0)
+            GTR to style.compProgram, LAYER to maxOf(style.layerProgram, 61), DRUMS to 0,
+            Orchestra.STRINGS to 49, Orchestra.ANSWER to responder.program, Orchestra.CELLO to 42)
         val compName = when (style.compProgram) { in 24..31 -> "Guitare"; in 16..23 -> "Orgue"; in 4..7 -> "Piano électrique"; in 40..55 -> "Cordes"; in 80..95 -> "Synthé"; else -> "Accompagnement" }
         val names = mapOf(MEL to "Mélodie", PIANO to "Piano", BASS to "Basse", PAD to "Nappe", GTR to compName,
-            LAYER to (if (style.layerProgram in 56..59 || style.layerProgram == 61) "Cuivres" else "Cors"), DRUMS to "Batterie")
-        val tracks = listOf(MEL, PIANO, BASS, GTR, LAYER, PAD, DRUMS).mapNotNull { ch ->
+            LAYER to (if (style.layerProgram in 56..59 || style.layerProgram == 61) "Cuivres" else "Cors"), DRUMS to "Batterie",
+            Orchestra.STRINGS to "Cordes legato", Orchestra.ANSWER to "Réponses (${responder.fr.lowercase()})", Orchestra.CELLO to "Violoncelle")
+        val tracks = listOf(MEL, PIANO, BASS, GTR, LAYER, PAD, Orchestra.STRINGS, Orchestra.CELLO, Orchestra.ANSWER, DRUMS).mapNotNull { ch ->
             val e = ev[ch] ?: return@mapNotNull null
             MidiWriter.Track(names.getValue(ch), ch, programs.getValue(ch), e)
         }
