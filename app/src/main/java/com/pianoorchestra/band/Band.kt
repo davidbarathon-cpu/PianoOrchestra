@@ -99,6 +99,8 @@ class Band : Sequencer {
     private class Take(val bpm: Int, val beats: Int, val styleName: String, val programs: Map<Int, Int>, val names: Map<Int, String> = emptyMap()) {
         val events = HashMap<Int, ArrayList<com.pianoorchestra.player.MidiWriter.Event>>()
         val chords = ArrayList<Pair<Double, String>>()
+        /** Style Riffmaker : le début de chaque partie jouée (intro, A, B…), pour découper le morceau. */
+        val marks = ArrayList<Pair<Double, String>>()
         var t0 = -1.0
     }
     private var take: Take? = null
@@ -128,6 +130,7 @@ class Band : Sequencer {
             val stepDur = 60.0 / bpm / 4
             t.t0 = stepStart - (step % style.steps) * stepDur        // le début de la mesure en cours
             chord?.let { c -> t.chords.add(clock to c.name) }
+            if (riff != null) t.marks.add(t.t0 to riffPart)
         }
         take = t
         publish()
@@ -162,9 +165,24 @@ class Band : Sequencer {
             val m = chordAt(b * barDur + barDur / 2)
             when { a == null -> ""; m != null && m != a -> "$a $m"; else -> a }
         }
+        // les parties : avec un style Riffmaker, celles qu'elle a jouées (Intro, Couplet = A, Pré-refrain = B,
+        // Refrain = C, Pont = D, Fin), comme « Enregistrer ce que je joue » de Riffmaker ; sinon un seul couplet
+        val cuts = ArrayList<Pair<Int, String>>()
+        for ((time, part) in t.marks) {
+            val b = maxOf(0, kotlin.math.round((time - t0) / barDur).toInt()).coerceAtMost(bars - 1)
+            val type = SECTION_OF[part] ?: "couplet"
+            if (cuts.isNotEmpty() && cuts.last().first == b) cuts[cuts.size - 1] = b to type
+            else if (cuts.isEmpty() || cuts.last().second != type) cuts.add(b to type)
+        }
+        if (cuts.isEmpty()) cuts.add(0 to "couplet") else if (cuts.first().first > 0) cuts[0] = 0 to cuts.first().second
+        val sections = cuts.mapIndexed { i, (b, type) ->
+            val e = if (i + 1 < cuts.size) cuts[i + 1].first else bars
+            Triple(type, e - b, grid.subList(b, maxOf(b, e)))
+        }.filter { it.second > 0 }
         val plan = "{\"titre\":\"Composition\",\"tempo\":${t.bpm},\"style\":\"${t.styleName}\",\"source\":\"Piano Orchestra\"," +
-            "\"sections\":[{\"type\":\"couplet\",\"mesures\":$bars,\"accords\":[" +
-            grid.joinToString(",") { "\"" + it.replace("\"", "") + "\"" } + "]}]}"
+            "\"sections\":[" + sections.joinToString(",") { (type, n, g) ->
+                "{\"type\":\"$type\",\"mesures\":$n,\"accords\":[" + g.joinToString(",") { "\"" + it.replace("\"", "") + "\"" } + "]}"
+            } + "]}"
         // son idée, pour « la suite de mon idée » : ses accords et les notes de sa main droite
         val mine = t.events[0].orEmpty().sortedBy { it.time }
         val open = HashMap<Int, Double>()
@@ -476,6 +494,7 @@ class Band : Sequencer {
                 riffBar = 0
             }
             riffBreakFrom = -1
+            if (riffBar == 0) take?.marks?.add(time to riffPart)
             // tout seul : un break à la dernière mesure de chaque bloc de 8
             if (autoVary && riffPart in MAINS && riffBar % 8 == 7) riffBreakFrom = 0
             publish()
@@ -667,5 +686,7 @@ class Band : Sequencer {
         const val PAD_CH = 12
         const val LAYER_CH = 13
         private val MAINS = setOf("A", "B", "C", "D")
+        /** Les parties d'un style et les sections d'un morceau (celles de Riffmaker). */
+        private val SECTION_OF = mapOf("intro" to "intro", "A" to "couplet", "B" to "prerefrain", "C" to "refrain", "D" to "pont", "fin" to "outro")
     }
 }

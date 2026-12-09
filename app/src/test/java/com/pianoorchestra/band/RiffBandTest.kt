@@ -34,6 +34,7 @@ class RiffBandTest {
             assertNotNull(id, band.currentRiff)
             assertEquals("riff:$id", band.state.value.style)
             band.riffPart("intro")
+            band.startRecording()
             synth.render(l, r, 512)
             for (x in listOf(45, 48, 52)) band.onLive(0x90, x, 80)       // la mineur : le groupe démarre sur l'intro
             synth.render(l, r, 512)
@@ -54,6 +55,16 @@ class RiffBandTest {
             band.ending()
             bars(8.0)
             assertFalse("$id s'arrête après la fin", band.state.value.running)
+            // l'enregistrement devient un morceau découpé en parties, comme dans Riffmaker
+            var plan: String? = null
+            band.stopRecording { c -> plan = c?.planJson }
+            synth.render(l, r, 512)
+            var w = 0
+            while (plan == null && w++ < 200) Thread.sleep(10)
+            val p = plan!!
+            if (hasIntro) assertTrue("$id intro : $p", p.contains("\"intro\""))
+            assertTrue("$id refrain : $p", p.contains("\"refrain\""))
+            assertTrue("$id fin : $p", p.contains("\"outro\""))
             synth.render(l, r, 512)
             assertTrue("$id : aucune note coincée ${down.filterValues { it > 0 }.keys}", down.values.all { it == 0 })
         }
