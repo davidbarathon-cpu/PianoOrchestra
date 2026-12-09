@@ -190,6 +190,33 @@ class App : Application() {
     val player = SongPlayer()
     val band = com.pianoorchestra.band.Band()
 
+    /** Les styles que David envoie de Riffmaker (« 🎹 En faire un style ») : rangés à part, jouables en jeu libre. */
+    val userRiffDir by lazy { java.io.File(filesDir, "riffstyles").apply { mkdirs() } }
+    val userRiffs = MutableStateFlow<List<com.pianoorchestra.band.RiffEntry>>(emptyList())
+
+    private fun loadUserRiffs() {
+        val list = (userRiffDir.listFiles { f -> f.name.endsWith(".meta") } ?: emptyArray()).mapNotNull { f ->
+            runCatching {
+                val (name, tempo) = f.readText().split('\n').let { it[0] to it[1].trim().toInt() }
+                val id = "user_" + f.name.removeSuffix(".meta")
+                band.riffTempo[id] = tempo
+                com.pianoorchestra.band.RiffEntry(id, id, "mine", 1, name, name, "", "", tempo)
+            }.getOrNull()
+        }.sortedBy { it.nameFr.lowercase() }
+        userRiffs.value = list
+    }
+
+    /** Un style Riffmaker reçu (fichier .json) : converti et rangé ; le fichier reçu disparaît des morceaux. */
+    fun importRiffStyle(f: java.io.File): Boolean {
+        val (compact, name, tempo) = com.pianoorchestra.band.RiffStyle.fromRiffmaker(runCatching { f.readText() }.getOrNull() ?: return false) ?: return false
+        val slug = name.lowercase().replace(Regex("[^a-z0-9а-яё]+"), "_").trim('_').ifBlank { "style" }.take(40)
+        java.io.File(userRiffDir, "$slug.json").writeText(compact)
+        java.io.File(userRiffDir, "$slug.meta").writeText("$name\n$tempo\n")
+        f.delete()
+        loadUserRiffs()
+        return true
+    }
+
     /** Les 192 styles de Riffmaker (48 genres × 4), pour le jeu libre. */
     val riffIndex: List<com.pianoorchestra.band.RiffEntry> by lazy {
         runCatching { com.pianoorchestra.band.RiffEntry.parseIndex(assets.open("riffstyles/index.json").bufferedReader().readText()) }
@@ -257,7 +284,11 @@ class App : Application() {
         }
         library.registerLessons(cacheDir)
         band.onStart = { player.stop() }
-        band.riffLoader = { id -> com.pianoorchestra.band.RiffStyle.parse(id, assets.open("riffstyles/$id.json").bufferedReader().readText()) }
+        band.riffLoader = { id ->
+            if (id.startsWith("user_")) com.pianoorchestra.band.RiffStyle.parse(id, java.io.File(userRiffDir, id.removePrefix("user_") + ".json").readText())
+            else com.pianoorchestra.band.RiffStyle.parse(id, assets.open("riffstyles/$id.json").bufferedReader().readText())
+        }
+        Thread { loadUserRiffs() }.start()
         Thread { for (e in riffIndex) band.riffTempo[e.id] = e.tempo }.start()
         loadSounds()
         updater.check(quiet = true)
@@ -347,6 +378,8 @@ class App : Application() {
                 if (e.kind == com.pianoorchestra.exchange.ExchangeServer.Kind.RECEIVED) {
                     if (e.name.endsWith(com.pianoorchestra.library.Lists.FILE)) lists.reload()     // ses listes, restaurées
                     if (e.name.endsWith(com.pianoorchestra.library.Progress.FILE)) progress.reload()
+                    // un style Riffmaker (« 🎹 En faire un style ») : il rejoint le jeu libre
+                    if (com.pianoorchestra.exchange.FolderStore.extension(e.name) == "json") importRiffStyle(java.io.File(library.songsDir, e.name))
                     libraryVersion.value++
                 }
             })

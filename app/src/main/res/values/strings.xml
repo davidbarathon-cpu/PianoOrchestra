@@ -490,4 +490,6 @@
     <string name="riff_intro">Intro</string>
     <string name="riff_break">Break</string>
     <string name="riff_auto_break">Un break tout seul à la fin de chaque bloc de 8 mesures.</string>
+    <string name="riff_fam_mine">Mes styles</string>
+    <string name="riff_mine_hint">Les styles créés dans Riffmaker (« 🎹 En faire un style ») et envoyés par « Échanger avec l’ordinateur ».</string>
 </resources>

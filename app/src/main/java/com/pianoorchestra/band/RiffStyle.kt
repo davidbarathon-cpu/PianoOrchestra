@@ -38,6 +38,49 @@ class RiffStyle(val id: String, val ticksPerBar: Int, val tracks: List<Track>, v
         private val PAD_WORDS = listOf("Cordes", "Nappe", "Orgue", "Chœur", "Choeur", "Pad", "Violon", "Synth")
         const val NOTE = 7
 
+        /**
+         * Un style tel que Riffmaker le range (profils/styles, « 🎹 En faire un style ») → le format compact de l'app.
+         * Renvoie (compact, nom, tempo) ou null si ce n'est pas un style Riffmaker.
+         */
+        fun fromRiffmaker(text: String): Triple<String, String, Int>? {
+            val m = runCatching { Json.parse(text) as? Map<*, *> }.getOrNull() ?: return null
+            val pistes = m["pistes"] as? List<*> ?: return null
+            val parties = m["parties"] as? Map<*, *> ?: return null
+            val L = (m["ticks_mesure"] as? Double)?.toInt() ?: return null
+            if ((m["signature"] as? String ?: "4/4") != "4/4") return null       // le jeu libre est à 4 temps
+            fun role(r: Any?): Int {
+                val l = r as? List<*> ?: return -1
+                return when (l.firstOrNull()) { "r" -> 0; "t" -> 1; "q" -> 2; "s" -> 3; else -> 100 + ((l.getOrNull(1) as? Double)?.toInt() ?: 0) }
+            }
+            fun flat(x: Any?): String? {
+                val notes = x as? List<*> ?: return null
+                return notes.joinToString(",", "[", "]") { n ->
+                    val a = n as List<*>
+                    listOf((a[0] as Double).toInt(), (a[1] as Double).toInt(), (a[2] as Double).toInt(), (a[3] as Double).toInt(),
+                        (a[4] as Double).toInt(), role(a[5]), (a.getOrNull(6) as? Double)?.toInt() ?: 0).joinToString(",")
+                }
+            }
+            fun q(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+            val tracks = pistes.joinToString(",", "[", "]") { p ->
+                val o = p as Map<*, *>
+                val pl = o["plage"] as? List<*>
+                "[" + q(o["nom"] as? String ?: "Piste") + "," + ((o["canal"] as? Double)?.toInt() ?: 0) + "," +
+                    ((o["programme"] as? Double)?.toInt() ?: 0) + "," + ((pl?.getOrNull(0) as? Double)?.toInt() ?: 24) + "," +
+                    ((pl?.getOrNull(1) as? Double)?.toInt() ?: 108) + "]"
+            }
+            val parts = parties.entries.joinToString(",", "{", "}") { (k, v) ->
+                val o = v as Map<*, *>
+                val n = (o["mesures"] as? Double)?.toInt() ?: 1
+                val de = o["de"] as? String
+                if (de != null) q(k as String) + ":{\"n\":$n,\"de\":" + q(de) + "}"
+                else q(k as String) + ":{\"n\":$n,\"m\":" + (flat(o["motif"]) ?: "[]") +
+                    (flat(o["motif2"])?.let { ",\"m2\":$it" } ?: "") + (flat(o["break"])?.takeIf { it != "[]" }?.let { ",\"b\":$it" } ?: "") + "}"
+            }
+            if (!parties.containsKey("A")) return null
+            val compact = "{\"L\":$L,\"pistes\":$tracks,\"parties\":$parts}"
+            return Triple(compact, m["nom"] as? String ?: "Mon style", (m["tempo"] as? Double)?.toInt() ?: 100)
+        }
+
         fun parse(id: String, text: String): RiffStyle {
             val m = Json.parse(text) as Map<*, *>
             val L = (m["L"] as Double).toInt()

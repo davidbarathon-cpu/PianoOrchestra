@@ -48,6 +48,27 @@ class RiffStyleTest {
         println("riff ref $same / $total"); assertTrue("$same / $total", same * 100 >= total * 97)
     }
 
+    @Test fun unStyleEnvoyeParRiffmaker() {
+        // le fichier tel que Riffmaker le range (profils/styles) devient le même style que celui de l'app
+        val raw = File("src/test/resources/riffmaker_style_ballade.json").readText()
+        val (compact, name, tempo) = RiffStyle.fromRiffmaker(raw)!!
+        assertTrue(name.startsWith("Ballade"))
+        assertTrue(tempo in 40..240)
+        val mine = RiffStyle.parse("x", compact)
+        val ref = load("ballade_2")
+        assertEquals(ref.ticksPerBar, mine.ticksPerBar)
+        assertEquals(ref.tracks.map { it.name }, mine.tracks.map { it.name })
+        for (p in RiffStyle.PARTS) {
+            val a = ref.parts[p] ?: continue
+            val b = mine.parts[p]!!
+            assertEquals(p, a.bars, b.bars)
+            assertArrayEquals(p, a.motif, b.motif)
+            assertArrayEquals(p, a.brk ?: IntArray(0), b.brk ?: IntArray(0))
+        }
+        assertNull(RiffStyle.fromRiffmaker("{\"titre\":\"un plan\"}"))
+        assertNull(RiffStyle.fromRiffmaker("pas du json"))
+    }
+
     @Test fun lesCentQuatreVingtDouzeStyles() {
         val index = RiffEntry.parseIndex(File(dir, "index.json").readText())
         assertEquals(192, index.size)

@@ -76,7 +76,8 @@ fun FreePlayScreen(app: App, lang: String, onBack: () -> Unit, onIdea: () -> Uni
     var tempoDrag by remember { mutableStateOf<Float?>(null) }
     val style = Style.byId(st.style)
     val riffId = st.style.removePrefix("riff:").takeIf { st.style.startsWith("riff:") }
-    val riffEntry = riffId?.let { id -> app.riffIndex.firstOrNull { it.id == id } }
+    val userRiffs by app.userRiffs.collectAsState()
+    val riffEntry = riffId?.let { id -> (app.riffIndex + userRiffs).firstOrNull { it.id == id } }
     val context = androidx.compose.ui.platform.LocalContext.current
     val saved by app.lastSaved.collectAsState()
     androidx.compose.runtime.LaunchedEffect(saved) {
@@ -96,7 +97,8 @@ fun FreePlayScreen(app: App, lang: String, onBack: () -> Unit, onIdea: () -> Uni
                         modifier = Modifier.fillMaxSize()) {
                         // l'accord, en très grand, dans un anneau de lumière
                         val accent = Po.Gold
-                        Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) {
+                        // un style Riffmaker a plus de boutons : l'anneau se fait un peu plus petit
+                        Box(Modifier.size(if (riffEntry != null) 180.dp else 220.dp), contentAlignment = Alignment.Center) {
                             Canvas(Modifier.fillMaxSize()) {
                                 val r = size.minDimension / 2f
                                 drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.22f), Color.Transparent)), r)
@@ -105,7 +107,7 @@ fun FreePlayScreen(app: App, lang: String, onBack: () -> Unit, onIdea: () -> Uni
                             }
                             Text(
                                 st.chord?.let { MusicText.chord(it, lang) } ?: "—",
-                                fontSize = 84.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                                fontSize = if (riffEntry != null) 70.sp else 84.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
                                 style = TextStyle(brush = Brush.verticalGradient(listOf(Color(0xFFFFF4DE), Po.GoldSoft, Po.ambiance.accentDeep)),
                                     shadow = Shadow(accent.copy(alpha = 0.45f), blurRadius = 40f))
                             )
@@ -129,16 +131,16 @@ fun FreePlayScreen(app: App, lang: String, onBack: () -> Unit, onIdea: () -> Uni
                             }
                         if (riffEntry != null) {
                             // un style Riffmaker : ses parties, comme sur un clavier arrangeur
-                            Text("${riffEntry.name(lang)} · ${riffEntry.variantName(lang)}", color = Po.Gold, fontSize = 18.sp)
+                            Text(riffEntry.name(lang) + riffEntry.variantName(lang).let { if (it.isBlank()) "" else " · $it" }, color = Po.Gold, fontSize = 18.sp)
                             val has = app.band.currentRiff?.parts?.keys ?: setOf("intro", "A", "B", "C", "D", "fin")
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 for ((p, label) in listOf("intro" to stringResource(R.string.riff_intro), "A" to "A", "B" to "B", "C" to "C", "D" to "D",
                                     "break" to stringResource(R.string.riff_break), "fin" to stringResource(R.string.ending))) {
                                     if (p != "break" && p !in has) continue
                                     val now = st.riffPart == p
                                     val next = st.riffNext == p
-                                    BigButton(if (next) "→ $label" else label, when {
+                                    PartButton(if (next) "→ $label" else label, when {
                                         p == "fin" && (now || next) -> Po.Danger
                                         now -> Po.Teal.copy(alpha = 0.55f)
                                         next -> Po.Gold.copy(alpha = 0.45f)
@@ -273,7 +275,8 @@ private fun BigButton(label: String, color: Color?, onClick: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RiffStylesPanel(app: App, lang: String, current: com.pianoorchestra.band.RiffEntry?, loading: Boolean) {
-    val all = app.riffIndex
+    val mine by app.userRiffs.collectAsState()
+    val all = app.riffIndex + mine
     var family by remember { mutableStateOf(current?.family ?: "pop") }
     var genre by remember { mutableStateOf(current?.genre) }
     androidx.compose.runtime.LaunchedEffect(current?.id) { current?.let { family = it.family; genre = it.genre } }
@@ -282,12 +285,14 @@ private fun RiffStylesPanel(app: App, lang: String, current: com.pianoorchestra.
             SectionTitle(stringResource(R.string.riff_styles))
             Text(stringResource(if (loading) R.string.riff_loading else R.string.riff_styles_sub), color = Po.Muted, fontSize = 14.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((f, res) in listOf("rock" to R.string.riff_fam_rock, "metal" to R.string.riff_fam_metal,
+                for ((f, res) in (if (mine.isNotEmpty()) listOf("mine" to R.string.riff_fam_mine) else emptyList()) +
+                    listOf("rock" to R.string.riff_fam_rock, "metal" to R.string.riff_fam_metal,
                     "pop" to R.string.riff_fam_pop, "monde" to R.string.riff_fam_world)) {
                     Chip(stringResource(res), selected = family == f) { family = f; genre = null }
                 }
             }
-            val genres = all.filter { it.family == family && it.variant == 2 }.sortedBy { it.name(lang).lowercase() }
+            // (ses propres styles n'ont qu'une version)
+            val genres = all.filter { it.family == family && (it.variant == 2 || it.family == "mine") }.sortedBy { it.name(lang).lowercase() }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (g in genres) Chip(g.name(lang), selected = genre == g.genre) {
                     genre = g.genre
@@ -295,7 +300,8 @@ private fun RiffStylesPanel(app: App, lang: String, current: com.pianoorchestra.
                     app.band.setStyle("riff:" + g.id)
                 }
             }
-            genre?.let { gk ->
+            if (family == "mine") Text(stringResource(R.string.riff_mine_hint), color = Po.Muted, fontSize = 13.sp)
+            genre?.takeIf { family != "mine" }?.let { gk ->
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (v in all.filter { it.genre == gk }.sortedBy { it.variant }) {
                         Chip("${v.variant} ${v.variantName(lang)} (${v.tempo})", selected = current?.id == v.id) { app.band.setStyle("riff:" + v.id) }
@@ -304,4 +310,15 @@ private fun RiffStylesPanel(app: App, lang: String, current: com.pianoorchestra.
             }
         }
     }
+}
+
+/** Un bouton de partie (Intro, A, B, C, D, Break, Fin), plus compact que les grands boutons. */
+@Composable
+private fun PartButton(label: String, color: Color?, onClick: () -> Unit) {
+    Text(
+        label, color = Po.Text, fontSize = 18.sp, fontWeight = FontWeight.Medium,
+        modifier = (if (color != null) Modifier.clip(RoundedCornerShape(18.dp)).background(color) else Modifier.glass(RoundedCornerShape(18.dp)))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    )
 }

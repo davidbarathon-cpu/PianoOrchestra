@@ -478,7 +478,9 @@
     <string name="riff_fam_metal">Метал</string>
     <string name="riff_fam_pop">Баллады и поп</string>
     <string name="riff_fam_world">И другое</string>
-    <string name="riff_intro">Вступление</string>
+    <string name="riff_intro">Интро</string>
     <string name="riff_break">Брейк</string>
     <string name="riff_auto_break">Брейк сам в конце каждых 8 тактов.</string>
+    <string name="riff_fam_mine">Мои стили</string>
+    <string name="riff_mine_hint">Стили, созданные в Riffmaker («🎹 Сделать стиль») и присланные через «Обмен с компьютером».</string>
 </resources>

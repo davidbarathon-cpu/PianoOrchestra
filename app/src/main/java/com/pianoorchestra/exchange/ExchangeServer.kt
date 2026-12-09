@@ -392,7 +392,9 @@ class FolderStore(private val dir: File) : ExchangeServer.Store {
             else -> name.substringAfterLast('.', "").lowercase()
         }
 
-        fun accepted(name: String) = extension(name) in EXTENSIONS || extension(name) == "plan.json" || extension(name) == "carnet.json" || extension(name) == "lists.json"
+        /** « Ma ballade.json » : un style de Riffmaker (profils/styles), pour le jeu libre. */
+        fun accepted(name: String) = extension(name) in EXTENSIONS || extension(name) == "plan.json" || extension(name) == "carnet.json" ||
+            extension(name) == "lists.json" || extension(name) == "json"
 
         fun kind(name: String) = when (extension(name)) {
             "mid", "midi", "kar" -> "midi"
@@ -400,6 +402,7 @@ class FolderStore(private val dir: File) : ExchangeServer.Store {
             "plan.json" -> "plan"
             "carnet.json" -> "carnet"
             "lists.json" -> "listes"
+            "json" -> "style"
             "wav", "mp3", "m4a", "ogg", "flac" -> "audio"
             "gp", "gp3", "gp4", "gp5", "gpx" -> "guitarpro"
             else -> "musicxml"
