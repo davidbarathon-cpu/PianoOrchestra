@@ -104,6 +104,7 @@ class ExchangeTest {
         assertEquals("a_b.mid", FolderStore.clean("a:b.mid"))
         assertNull(FolderStore.clean(".cache"))
         assertEquals("plan.json", FolderStore.extension("X.plan.json"))
-        assertTrue(FolderStore.accepted("Ma chanson.gp5") && !FolderStore.accepted("photo.jpg") && !FolderStore.accepted("autre.json"))
+        assertTrue(FolderStore.accepted("Ma chanson.gp5") && !FolderStore.accepted("photo.jpg"))
+        assertTrue(FolderStore.accepted("Ma ballade.json"))      // un style Riffmaker
     }
 }
