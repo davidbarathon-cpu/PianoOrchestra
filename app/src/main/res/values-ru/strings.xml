@@ -483,4 +483,16 @@
     <string name="riff_auto_break">Брейк сам в конце каждых 8 тактов.</string>
     <string name="riff_fam_mine">Мои стили</string>
     <string name="riff_mine_hint">Стили, созданные в Riffmaker («🎹 Сделать стиль») и присланные через «Обмен с компьютером».</string>
+    <string name="bt_title">Пианино по Bluetooth</string>
+    <string name="bt_sub">Без кабеля: Kawai ES-520 подключается по Bluetooth MIDI. Найди его один раз — потом планшет сам найдёт его, как только он включится. Звук оркестра тоже может идти через его динамики (Bluetooth-аудио, в настройках Bluetooth планшета).</string>
+    <string name="bt_search">Найти пианино</string>
+    <string name="bt_searching">Поиск…</string>
+    <string name="bt_forget">Забыть это пианино</string>
+    <string name="bt_connected">Подключено по Bluetooth: %s</string>
+    <string name="bt_cable">Подключено кабелем: %s</string>
+    <string name="bt_waiting">Пианино известно: подключится, как только его включат.</string>
+    <string name="bt_off">Bluetooth на планшете выключен: включи его и попробуй снова.</string>
+    <string name="bt_denied">Без разрешения Bluetooth планшет не может найти пианино.</string>
+    <string name="bt_none">На этом планшете нет Bluetooth.</string>
+    <string name="bt_tip">Включи пианино (Bluetooth включён по умолчанию), затем нажми «Найти пианино»: его название появится здесь — нажми на него.</string>
 </resources>

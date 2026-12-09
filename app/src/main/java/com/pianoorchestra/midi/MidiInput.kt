@@ -54,6 +54,40 @@ class MidiInput(context: Context) {
     }
     private var info: MidiDeviceInfo? = null
 
+    // --- le piano en Bluetooth : l'adresse retenue, et la reconnexion toute seule quand il s'allume
+    /** L'adresse Bluetooth du piano à rejoindre (null : aucun). Fournie et gardée par l'application. */
+    @Volatile var bluetoothAddress: String? = null
+    /** Fourni par l'application : l'appareil Bluetooth pour une adresse (null sans autorisation). */
+    @Volatile var bluetoothDevice: ((String) -> android.bluetooth.BluetoothDevice?)? = null
+    private val _bluetooth = MutableStateFlow(false)
+    /** Le piano est-il relié en Bluetooth (et non par le câble) ? */
+    val bluetooth: StateFlow<Boolean> = _bluetooth
+    private var btOpening = false
+
+    /** Rejoindre un instrument Bluetooth MIDI (trouvé par la recherche, ou déjà connu). */
+    fun connectBluetooth(dev: android.bluetooth.BluetoothDevice) {
+        val m = manager ?: return
+        if (btOpening) return
+        if (info != null && info?.type == MidiDeviceInfo.TYPE_USB) return       // le câble passe d'abord
+        btOpening = true
+        runCatching {
+            m.openBluetoothDevice(dev, { d ->
+                btOpening = false
+                if (d == null) return@openBluetoothDevice
+                if (info != null) { d.close(); return@openBluetoothDevice }
+                openFrom(d, d.info)
+            }, handler)
+        }.onFailure { btOpening = false }
+    }
+
+    private val retry = object : Runnable {
+        override fun run() {
+            val a = bluetoothAddress
+            if (info == null && a != null) bluetoothDevice?.invoke(a)?.let { connectBluetooth(it) }
+            handler.postDelayed(this, 15_000)
+        }
+    }
+
     private val parser = MidiStreamParser { s, a, b -> for (l in listeners) l.onMidi(s, a, b) }
 
     private val receiver = object : MidiReceiver() {
@@ -64,6 +98,8 @@ class MidiInput(context: Context) {
 
     private val callback = object : MidiManager.DeviceCallback() {
         override fun onDeviceAdded(device: MidiDeviceInfo) {
+            // le câble branché pendant que le Bluetooth joue : on passe au câble
+            if (info?.type == MidiDeviceInfo.TYPE_BLUETOOTH && device.type == MidiDeviceInfo.TYPE_USB) close()
             if (info == null) tryOpen(device)
         }
 
@@ -83,6 +119,7 @@ class MidiInput(context: Context) {
         val m = manager ?: return
         m.registerDeviceCallback(callback, handler)
         pickAny()
+        handler.postDelayed(retry, 1500)
     }
 
     @Suppress("DEPRECATION")
@@ -99,20 +136,31 @@ class MidiInput(context: Context) {
         if (target.outputPortCount == 0 || target.type == MidiDeviceInfo.TYPE_VIRTUAL) return
         m.openDevice(target, { dev ->
             if (dev == null) return@openDevice
-            val p = dev.openOutputPort(0)
-            if (p == null) {
-                dev.close()
-                return@openDevice
-            }
-            p.connect(receiver)
-            device = dev
-            port = p
-            if (target.inputPortCount > 0) sendPort = runCatching { dev.openInputPort(0) }.getOrNull()
-            _canSend.value = sendPort != null
-            info = target
-            _deviceName.value = nameOf(target)
-            Log.i("PianoOrchestra", "MIDI connecté : ${nameOf(target)}")
+            openFrom(dev, target)
         }, handler)
+    }
+
+    private fun openFrom(dev: MidiDevice, target: MidiDeviceInfo) {
+        val p = dev.openOutputPort(0)
+        if (p == null) {
+            dev.close()
+            return
+        }
+        p.connect(receiver)
+        device = dev
+        port = p
+        if (target.inputPortCount > 0) sendPort = runCatching { dev.openInputPort(0) }.getOrNull()
+        _canSend.value = sendPort != null
+        info = target
+        _bluetooth.value = target.type == MidiDeviceInfo.TYPE_BLUETOOTH
+        _deviceName.value = nameOf(target)
+        Log.i("PianoOrchestra", "MIDI connecté : ${nameOf(target)}")
+    }
+
+    /** Oublier le piano Bluetooth (et le déconnecter s'il l'est). */
+    fun forgetBluetooth() {
+        bluetoothAddress = null
+        if (info?.type == MidiDeviceInfo.TYPE_BLUETOOTH) { close(); pickAny() }
     }
 
     private fun close() {
@@ -125,6 +173,7 @@ class MidiInput(context: Context) {
         port = null
         device = null
         info = null
+        _bluetooth.value = false
         _deviceName.value = null
     }
 

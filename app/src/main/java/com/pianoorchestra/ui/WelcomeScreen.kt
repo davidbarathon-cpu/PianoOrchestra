@@ -131,6 +131,9 @@ private fun PianoPage(app: App, wide: Boolean, onNext: () -> Unit, onBack: () ->
         Text(device?.let { stringResource(R.string.piano_connected, it) } ?: stringResource(R.string.welcome_piano_waiting),
             color = Po.Text, fontSize = 17.sp)
     }
+    Spacer(Modifier.height(16.dp))
+    // ou sans câble : le Bluetooth du piano
+    BluetoothPanel(app, Modifier.fillMaxWidth().glass(RoundedCornerShape(22.dp)).padding(18.dp), framed = false)
     Spacer(Modifier.height(12.dp))
     PageText(stringResource(R.string.welcome_piano_sound))
     Spacer(Modifier.height(32.dp))

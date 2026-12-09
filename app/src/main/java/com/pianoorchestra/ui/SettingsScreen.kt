@@ -130,6 +130,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit) {
                     Text(stringResource(R.string.audio_output_hint), color = Po.Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
                 }
             }
+            BluetoothPanel(app)
             ExternalSoundPanel(app)
             SyncPanel(app)
             WelcomePanel(app)

@@ -492,4 +492,16 @@
     <string name="riff_auto_break">Un break tout seul à la fin de chaque bloc de 8 mesures.</string>
     <string name="riff_fam_mine">Mes styles</string>
     <string name="riff_mine_hint">Les styles créés dans Riffmaker (« 🎹 En faire un style ») et envoyés par « Échanger avec l’ordinateur ».</string>
+    <string name="bt_title">Piano en Bluetooth</string>
+    <string name="bt_sub">Sans câble : le Kawai ES-520 se relie en Bluetooth MIDI. Cherche-le une fois ; ensuite la tablette le retrouve seule dès qu’il est allumé. Le son de l’orchestre peut aussi passer par ses haut-parleurs (Bluetooth audio, dans les réglages Bluetooth de la tablette).</string>
+    <string name="bt_search">Chercher le piano</string>
+    <string name="bt_searching">Recherche…</string>
+    <string name="bt_forget">Oublier ce piano</string>
+    <string name="bt_connected">Relié en Bluetooth : %s</string>
+    <string name="bt_cable">Relié par le câble : %s</string>
+    <string name="bt_waiting">Piano Bluetooth connu : il se reliera dès qu’il sera allumé.</string>
+    <string name="bt_off">Le Bluetooth de la tablette est éteint : allume-le, puis recommence.</string>
+    <string name="bt_denied">Sans l’autorisation Bluetooth, la tablette ne peut pas chercher le piano.</string>
+    <string name="bt_none">Cette tablette n’a pas de Bluetooth.</string>
+    <string name="bt_tip">Allume le piano (son Bluetooth activé, réglage par défaut), puis touche « Chercher le piano » : son nom apparaît ici, touche-le.</string>
 </resources>

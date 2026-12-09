@@ -41,6 +41,10 @@ class Prefs(context: Context) {
     var decor: String
         get() = sp.getString("decor", "laque") ?: "laque"
         set(v) { sp.edit().putString("decor", v).apply() }
+    /** L'adresse Bluetooth du piano (vide : pas de piano Bluetooth). */
+    var bluetoothPiano: String
+        get() = sp.getString("bt_piano", "") ?: ""
+        set(v) { sp.edit().putString("bt_piano", v).apply() }
     /** L'orchestre joué par l'instrument branché (MIDI) au lieu de la tablette. */
     var externalSound: Boolean
         get() = sp.getBoolean("external_sound", false)
@@ -217,6 +221,26 @@ class App : Application() {
         return true
     }
 
+    /** La recherche des pianos Bluetooth MIDI. */
+    val bleScanner by lazy { com.pianoorchestra.midi.BleMidiScanner(this) }
+
+    fun bluetoothAllowed(): Boolean = com.pianoorchestra.midi.BleMidiScanner.permissions().all {
+        checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+
+    /** Rejoindre ce piano Bluetooth, et s'en souvenir pour les prochaines fois. */
+    fun useBluetoothPiano(f: com.pianoorchestra.midi.BleMidiScanner.Found) {
+        bleScanner.stop()
+        prefs.bluetoothPiano = f.address
+        midi.bluetoothAddress = f.address
+        midi.connectBluetooth(f.device)
+    }
+
+    fun forgetBluetoothPiano() {
+        prefs.bluetoothPiano = ""
+        midi.forgetBluetooth()
+    }
+
     /** Les 192 styles de Riffmaker (48 genres × 4), pour le jeu libre. */
     val riffIndex: List<com.pianoorchestra.band.RiffEntry> by lazy {
         runCatching { com.pianoorchestra.band.RiffEntry.parseIndex(assets.open("riffstyles/index.json").bufferedReader().readText()) }
@@ -264,6 +288,9 @@ class App : Application() {
                 s2.sendOn(kind, echoChannel, a, b)
             }
         }
+        // le piano en Bluetooth : l'adresse retenue, et l'appareil pour cette adresse (si on a l'autorisation)
+        midi.bluetoothAddress = prefs.bluetoothPiano.ifBlank { null }
+        midi.bluetoothDevice = { a -> if (bluetoothAllowed()) bleScanner.remote(a) else null }
         midi.start()
         // l'instrument qui arrive ou s'en va : l'orchestre change de haut-parleurs
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
