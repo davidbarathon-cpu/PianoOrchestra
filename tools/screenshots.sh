@@ -33,6 +33,7 @@ if [ "${2:-tablette}" = "telephone" ]; then
   WAIT=10 shot "telephone-fr-7-pistes" --es po_lang fr --ei po_song 1
   WAIT=10 shot "telephone-fr-8-bilan" --es po_lang fr --ei po_song 1 --ez po_report true
   WAIT=8 shot "telephone-ru-5-cours" --es po_lang ru --es po_screen lessons
+  WAIT=14 shot "telephone-fr-11-jeu-libre-riffmaker" --es po_lang fr --es po_screen freeplay --es po_style riff:bossa_2 --es po_chord 45,48,52
   WAIT=8 shot "telephone-fr-9-accueil-message" --es po_lang fr --es po_screen welcome --ei po_welcome_step 0
   WAIT=8 shot "telephone-fr-10-progres" --es po_lang fr --es po_screen progress --ez po_progress true
   timeout 60 adb logcat -d > shots/logcat-telephone.txt
@@ -93,6 +94,8 @@ WAIT=16 shot "tablette-fr-27-partition-midi" --es po_lang fr --es po_open score:
 WAIT=8 shot "tablette-fr-28-morceaux-a-revoir" --es po_lang fr --es po_screen playalong
 WAIT=10 shot "tablette-fr-29-lecon-bach" --es po_lang fr --es po_open lesson:A23
 WAIT=16 shot "tablette-fr-30-partition-bach" --es po_lang fr --es po_open score:lesson:A23
+WAIT=14 shot "tablette-fr-37-jeu-libre-riffmaker" --es po_lang fr --es po_screen freeplay --es po_style riff:power_ballade_2 --es po_chord 45,48,52
+WAIT=14 shot "tablette-ru-37-jeu-libre-riffmaker" --es po_lang ru --es po_screen freeplay --es po_style riff:metal_goth_3 --es po_chord 50,53,57
 WAIT=8 shot "tablette-fr-33-accueil-message" --es po_lang fr --es po_screen welcome --ei po_welcome_step 0
 WAIT=8 shot "tablette-ru-33-accueil-message" --es po_lang ru --es po_screen welcome --ei po_welcome_step 0
 WAIT=8 shot "tablette-fr-34-accueil-piano" --es po_lang fr --es po_screen welcome --ei po_welcome_step 1

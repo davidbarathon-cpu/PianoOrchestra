@@ -480,4 +480,14 @@
     <string name="external_device">%s : l’orchestre joue avec ses sons et ses haut-parleurs.</string>
     <string name="external_cannot">%s ne reçoit pas de notes par ce câble.</string>
     <string name="external_hint">Par le câble USB (MIDI), l’instrument joue lui-même les parties de l’orchestre, sans retard. Idéal pour un clavier arrangeur (Yamaha PSR…) : ses sons General MIDI sont faits pour ça. Sur le Kawai ES-520, qui a peu de sons, préfère un câble jack de la tablette vers son entrée LINE IN.</string>
+    <string name="riff_styles">Styles Riffmaker</string>
+    <string name="riff_styles_sub">192 styles venus de Riffmaker : 48 genres, chacun en 4 versions (posé, classique, autre couleur, qui pousse), avec intro, quatre parties, breaks et fin.</string>
+    <string name="riff_loading">Le style arrive…</string>
+    <string name="riff_fam_rock">Rock</string>
+    <string name="riff_fam_metal">Metal</string>
+    <string name="riff_fam_pop">Ballades et pop</string>
+    <string name="riff_fam_world">Et ailleurs</string>
+    <string name="riff_intro">Intro</string>
+    <string name="riff_break">Break</string>
+    <string name="riff_auto_break">Un break tout seul à la fin de chaque bloc de 8 mesures.</string>
 </resources>

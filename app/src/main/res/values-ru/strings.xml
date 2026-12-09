@@ -471,4 +471,14 @@
     <string name="external_device">%s: оркестр играет его звуками и через его динамики.</string>
     <string name="external_cannot">%s не принимает ноты по этому кабелю.</string>
     <string name="external_hint">По USB-кабелю (MIDI) инструмент сам играет партии оркестра, без задержки. Идеально для синтезатора с автоаккомпанементом (Yamaha PSR…): его звуки General MIDI для этого и созданы. На Kawai ES-520, где мало звуков, лучше кабель jack от планшета в его вход LINE IN.</string>
+    <string name="riff_styles">Стили Riffmaker</string>
+    <string name="riff_styles_sub">192 стиля из Riffmaker: 48 жанров, у каждого 4 версии (спокойная, классическая, другой цвет, напористая), со вступлением, четырьмя частями, брейками и концовкой.</string>
+    <string name="riff_loading">Стиль загружается…</string>
+    <string name="riff_fam_rock">Рок</string>
+    <string name="riff_fam_metal">Метал</string>
+    <string name="riff_fam_pop">Баллады и поп</string>
+    <string name="riff_fam_world">И другое</string>
+    <string name="riff_intro">Вступление</string>
+    <string name="riff_break">Брейк</string>
+    <string name="riff_auto_break">Брейк сам в конце каждых 8 тактов.</string>
 </resources>

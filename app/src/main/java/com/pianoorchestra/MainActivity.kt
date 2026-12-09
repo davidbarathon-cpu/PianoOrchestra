@@ -82,6 +82,8 @@ class MainActivity : ComponentActivity() {
             app.library.scoreOf(base, app.library.load(base, app.prefs.lang), app.prefs.lang, cacheDir)
         }
         app.demoReport = intent.getBooleanExtra("po_report", false)
+        // captures : un style choisi d'avance (« riff:ballade_2 » pour un style Riffmaker)
+        intent.getStringExtra("po_style")?.let { app.band.setStyle(it) }
         // captures : un accord tenu sur le clavier à l'écran pour montrer le jeu libre
         intent.getStringExtra("po_chord")?.let { c ->
             val notes = c.split(',').mapNotNull { it.trim().toIntOrNull() }

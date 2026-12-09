@@ -189,6 +189,12 @@ class App : Application() {
     lateinit var audio: AudioEngine
     val player = SongPlayer()
     val band = com.pianoorchestra.band.Band()
+
+    /** Les 192 styles de Riffmaker (48 genres × 4), pour le jeu libre. */
+    val riffIndex: List<com.pianoorchestra.band.RiffEntry> by lazy {
+        runCatching { com.pianoorchestra.band.RiffEntry.parseIndex(assets.open("riffstyles/index.json").bufferedReader().readText()) }
+            .getOrDefault(emptyList())
+    }
     /** Vrai seulement pendant que l'écran du jeu libre est ouvert : ailleurs, un accord ne relance pas le groupe. */
     @Volatile var bandListening = false
 
@@ -251,6 +257,8 @@ class App : Application() {
         }
         library.registerLessons(cacheDir)
         band.onStart = { player.stop() }
+        band.riffLoader = { id -> com.pianoorchestra.band.RiffStyle.parse(id, assets.open("riffstyles/$id.json").bufferedReader().readText()) }
+        Thread { for (e in riffIndex) band.riffTempo[e.id] = e.tempo }.start()
         loadSounds()
         updater.check(quiet = true)
     }

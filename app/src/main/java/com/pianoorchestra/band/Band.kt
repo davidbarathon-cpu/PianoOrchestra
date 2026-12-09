@@ -35,6 +35,11 @@ class Band : Sequencer {
         val recording: Boolean = false,
         /** Durée de la prise en secondes. */
         val recordSeconds: Int = 0,
+        /** Style Riffmaker : la partie qui joue (intro, A, B, C, D, fin) et celle qui vient. */
+        val riffPart: String? = null,
+        val riffNext: String? = null,
+        /** Le style Riffmaker en cours de chargement. */
+        val loading: Boolean = false,
     )
 
     private val _state = MutableStateFlow(State())
@@ -45,6 +50,19 @@ class Band : Sequencer {
 
     // --- fil audio
     private var style = Style.byId("pop")
+
+    // --- les styles de Riffmaker (chargés hors du fil audio)
+    /** Charge un style Riffmaker par son identifiant (« blues_2 »). Fourni par l'application (fichiers de l'app). */
+    @Volatile var riffLoader: ((String) -> RiffStyle?)? = null
+    private var riff: RiffStyle? = null
+    private var riffId: String? = null
+    private var riffChannels = IntArray(0)
+    private var riffPart = "A"
+    private var riffNext: String? = null
+    private var riffBar = 0                 // la mesure dans la partie en cours
+    private var riffBreakFrom = -1          // le break joue à partir de ce pas de la mesure en cours
+    private var riffStartIntro = false
+    @Volatile private var loading = false
     private var bpm = style.bpm
     private var running = false
     private var armed = true
@@ -78,7 +96,7 @@ class Band : Sequencer {
     private var lastPublishStep = -1
 
     // --- la composition en cours d'enregistrement (fil audio)
-    private class Take(val bpm: Int, val beats: Int, val styleName: String, val programs: Map<Int, Int>) {
+    private class Take(val bpm: Int, val beats: Int, val styleName: String, val programs: Map<Int, Int>, val names: Map<Int, String> = emptyMap()) {
         val events = HashMap<Int, ArrayList<com.pianoorchestra.player.MidiWriter.Event>>()
         val chords = ArrayList<Pair<Double, String>>()
         var t0 = -1.0
@@ -99,7 +117,11 @@ class Band : Sequencer {
 
     /** Commence à enregistrer : Bermet et tout le groupe, calés sur les mesures. */
     fun startRecording() = post {
-        val t = Take(bpm, style.beats, style.id, mapOf(
+        val r = riff
+        val t = if (r != null) Take(bpm, 4, "riff:${r.id}",
+            mapOf(0 to 0) + r.tracks.indices.associate { riffChannels[it] to r.tracks[it].program },
+            r.tracks.indices.associate { riffChannels[it] to r.tracks[it].name })
+        else Take(bpm, style.beats, style.id, mapOf(
             0 to 0, BASS_CH to style.bassProgram, COMP_CH to style.compProgram,
             PAD_CH to (if (style.padProgram >= 0) style.padProgram else 89), LAYER_CH to maxOf(style.layerProgram, 61)))
         if (running) {
@@ -123,8 +145,8 @@ class Band : Sequencer {
         if (t.events.values.none { l -> l.any { (it.status and 0xF0) == 0x90 } }) return null
         val t0 = if (t.t0 >= 0) t.t0 else t.events.values.flatten().minOf { it.time }
         val end = t.events.values.flatten().maxOf { it.time } - t0
-        val names = mapOf(0 to "Bermet (piano)", 9 to "Batterie", BASS_CH to "Basse", COMP_CH to "Accompagnement", PAD_CH to "Nappe", LAYER_CH to "Cuivres")
-        val tracks = listOf(0, 9, BASS_CH, COMP_CH, PAD_CH, LAYER_CH).mapNotNull { ch ->
+        val names = mapOf(0 to "Bermet (piano)", 9 to "Batterie", BASS_CH to "Basse", COMP_CH to "Accompagnement", PAD_CH to "Nappe", LAYER_CH to "Cuivres") + t.names + (0 to "Bermet (piano)")
+        val tracks = (listOf(0, 9) + t.events.keys.filter { it != 0 && it != 9 }.sorted()).mapNotNull { ch ->
             val ev = t.events[ch] ?: return@mapNotNull null
             if (ev.none { (it.status and 0xF0) == 0x90 }) return@mapNotNull null
             com.pianoorchestra.player.MidiWriter.Track(names[ch] ?: "Piste", ch, t.programs[ch] ?: 0,
@@ -160,12 +182,72 @@ class Band : Sequencer {
     /** Appelé quand le groupe démarre (pour arrêter le lecteur de morceaux). */
     @Volatile var onStart: (() -> Unit)? = null
 
-    fun setStyle(id: String) = post { synth ->
-        style = Style.byId(id)
-        bpm = style.bpm
-        variation = 0
-        if (running) setupPrograms(synth)
+    fun setStyle(id: String) {
+        if (id.startsWith("riff:")) {
+            // un style Riffmaker : lu dans les fichiers de l'app (hors du fil audio), puis confié au groupe
+            val rid = id.removePrefix("riff:")
+            loading = true
+            post { publish() }
+            Thread {
+                val st = runCatching { riffLoader?.invoke(rid) }.getOrNull()
+                loading = false
+                post { synth ->
+                    if (st == null) { publish(); return@post }
+                    if (running) for (ch in riffChannels) out(synth, 0xB0 or ch, 123, 0)
+                    riff = st
+                    riffId = rid
+                    riffChannels = channelsFor(st)
+                    style = Style.byId("pop")
+                    bpm = riffTempo[rid] ?: bpm
+                    if (running) { setupPrograms(synth); riffNext = riffPart; riffBreakFrom = (step % 16) + 1 }
+                    publish()
+                }
+            }.start()
+            return
+        }
+        post { synth ->
+            if (riff != null && running) for (ch in riffChannels) out(synth, 0xB0 or ch, 123, 0)
+            riff = null
+            riffId = null
+            style = Style.byId(id)
+            bpm = style.bpm
+            variation = 0
+            if (running) setupPrograms(synth)
+            publish()
+        }
+    }
+
+    /** Les tempos des styles Riffmaker (de l'index), pour régler le tempo au choix du style. */
+    val riffTempo = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    /**
+     * Les parties du style Riffmaker : « intro », « A » à « D », « break », « fin ». En jeu, le changement se fait à la
+     * mesure suivante et le break joue le reste de la mesure en cours (comme sur un clavier arrangeur).
+     */
+    fun riffPart(p: String) = post {
+        val r = riff ?: return@post
+        if (!running) {
+            when (p) {
+                "intro" -> riffStartIntro = !riffStartIntro
+                "break", "fin" -> {}
+                else -> if (r.parts.containsKey(p)) { riffPart = p; riffStartIntro = false }
+            }
+            publish(); return@post
+        }
+        val s = step % 16
+        when (p) {
+            "break" -> riffBreakFrom = s + 1
+            "fin" -> { riffNext = "fin"; if (riffPart != "fin") riffBreakFrom = s + 1 }
+            "intro" -> riffNext = "intro"
+            else -> if (r.parts.containsKey(p) && (p != riffPart || riffNext != null)) { riffNext = p; riffBreakFrom = s + 1 }
+        }
         publish()
+    }
+
+    /** Un canal pour chaque instrument du style (la batterie sur le 10), jamais le 1 (le piano de Bermet). */
+    private fun channelsFor(st: RiffStyle): IntArray {
+        val free = ArrayDeque(listOf(BASS_CH, COMP_CH, PAD_CH, LAYER_CH, 14, 15, 1, 2, 3, 4, 5, 6, 7, 8))
+        return IntArray(st.tracks.size) { i -> if (st.tracks[i].kind == RiffStyle.Kind.DRUMS) 9 else (free.removeFirstOrNull() ?: 15) }
     }
     fun setTempo(value: Int) = post { bpm = value.coerceIn(40, 240); publish() }
     fun setArmed(on: Boolean) = post { armed = on; publish() }
@@ -175,15 +257,30 @@ class Band : Sequencer {
         publish()
     }
     fun startStop() = post { synth -> if (running) stopNow(synth) else startNow(synth) }
+    /** Le style Riffmaker en cours (pour l'écran : les parties qu'il a). */
+    val currentRiff: RiffStyle? get() = riff
     fun stop() = post { synth -> stopNow(synth) }
     /** La façon de jouer suivante (A, B, C…), avec un break de batterie pour y entrer. */
-    fun variation() = post { nextVariation(); publish() }
+    fun variation() {
+        val r = riff
+        if (r != null) {
+            // style Riffmaker : la partie principale suivante (A, B, C, D)
+            val mains = listOf("A", "B", "C", "D").filter { r.parts.containsKey(it) }
+            val cur = riffNext?.takeIf { it in mains } ?: riffMain
+            riffPart(mains[(mains.indexOf(cur) + 1) % mains.size])
+            return
+        }
+        post { nextVariation(); publish() }
+    }
     fun setAutoVary(on: Boolean) = post { autoVary = on; publish() }
     private fun nextVariation() {
         val next = (variation + 1) % style.drums.size
         if (running) { pendingVariation = next; fillFrom = maxOf(step % style.steps, style.steps / 2) } else variation = next
     }
-    fun ending() = post { if (running) endingRequested = true; publish() }
+    fun ending() {
+        if (riff != null) { riffPart("fin"); return }
+        post { if (running) endingRequested = true; publish() }
+    }
 
     /** Les notes jouées (piano ou clavier à l'écran). */
     fun onLive(status: Int, d1: Int, d2: Int) {
@@ -226,12 +323,12 @@ class Band : Sequencer {
 
         if (chordChanged) {
             chordChanged = false
-            if (PartKind.PAD in parts && style.padProgram >= 0) playPad(synth)
+            if (riff == null && PartKind.PAD in parts && style.padProgram >= 0) playPad(synth)
         }
         val tEnd = clock + frames.toDouble() / sampleRate
         val stepDur = 60.0 / bpm / 4
         while (true) {
-            val swingOff = if (style.swing && step % 4 == 2) stepDur * 0.33 else 0.0
+            val swingOff = if (riff == null && style.swing && step % 4 == 2) stepDur * 0.33 else 0.0
             if (stepStart + swingOff >= tEnd) break
             doStep(synth, stepStart + swingOff)
             if (!running) break
@@ -260,6 +357,7 @@ class Band : Sequencer {
 
     private fun doStep(synth: Synth, time: Double) {
         eventTime = time
+        riff?.let { riffStep(synth, it, time); return }
         val c = chord ?: Chord(0, intArrayOf(0, 4, 7), "")
         val n = style.steps
         val s = step % n
@@ -359,6 +457,59 @@ class Band : Sequencer {
         if (PartKind.PAD in parts && style.padProgram >= 0 && s == 0 && padNotes.isEmpty()) playPad(synth)
     }
 
+    /** Un pas (double croche) d'un style Riffmaker : les notes de la mesure qui tombent dans ce pas, sur l'accord joué. */
+    private fun riffStep(synth: Synth, r: RiffStyle, time: Double) {
+        val s = step % 16
+        if (s == 0) {
+            if (step > 0) riffBar++
+            // la fin jouée jusqu'au bout (plus une mesure pour laisser sonner) : le groupe s'arrête
+            val cur = r.parts[riffPart]
+            if (riffPart == "fin" && cur != null && riffBar >= cur.bars + 1) { stopNow(synth); return }
+            if (riffPart == "fin" && cur != null && riffBar >= cur.bars) { publish(); return }
+            // l'intro finie : la partie choisie
+            if (riffPart == "intro" && cur != null && riffBar >= cur.bars && riffNext == null) riffNext = riffMain
+            val next = riffNext
+            if (next != null) {
+                riffPart = if (r.parts.containsKey(next)) next else "A"
+                if (riffPart != "intro" && riffPart != "fin") riffMain = riffPart
+                riffNext = null
+                riffBar = 0
+            }
+            riffBreakFrom = -1
+            // tout seul : un break à la dernière mesure de chaque bloc de 8
+            if (autoVary && riffPart in MAINS && riffBar % 8 == 7) riffBreakFrom = 0
+            publish()
+        }
+        if (riffPart == "fin" && (r.parts["fin"]?.let { riffBar >= it.bars } == true)) return
+        val p = r.parts[riffPart] ?: r.parts["A"] ?: return
+        val tps = r.ticksPerBar / 16
+        val tick = 60.0 / bpm / 4 / tps
+        val c = chord ?: Chord(0, intArrayOf(0, 4, 7), "")
+        val useBreak = riffBreakFrom in 0..s && p.brk != null && riffPart != "fin" && riffPart != "intro"
+        val (notes, off) = if (useBreak) (p.brk!! to 0) else r.barOf(p, riffBar)
+        val from = off + s * tps
+        val to = from + tps
+        var i = 0
+        while (i < notes.size) {
+            val d = notes[i + 1]
+            if (d >= from && d < to) {
+                val tr = r.tracks[notes[i]]
+                val kind = when (tr.kind) { RiffStyle.Kind.DRUMS -> PartKind.DRUMS; RiffStyle.Kind.BASS -> PartKind.BASS; RiffStyle.Kind.PAD -> PartKind.PAD; else -> PartKind.COMP }
+                if (kind in parts) {
+                    val h = RiffStyle.realize(notes[i + 4], notes[i + 5], notes[i + 6], c, tr.low, tr.high)
+                    val at = time + (d - from) * tick
+                    val len = (notes[i + 2] * tick).coerceAtLeast(0.03)
+                    val ch = riffChannels[notes[i]]
+                    if (at <= clock) { eventTime = at; out(synth, 0x90 or ch, h, notes[i + 3].coerceIn(1, 127)); offs.add(Off(at + len, ch, h)) }
+                    else ons.add(On(at, ch, h, notes[i + 3].coerceIn(1, 127), len))
+                }
+            }
+            i += RiffStyle.NOTE
+        }
+    }
+
+    private var riffMain = "A"
+
     private fun bassNote(c: Chord, deg: Char, bar: Int): Int {
         val root = 36 + c.root
         val third = if (c.isMinor) 3 else 4
@@ -426,6 +577,18 @@ class Band : Sequencer {
     }
 
     private fun setupPrograms(synth: Synth) {
+        val r = riff
+        if (r != null) {
+            r.tracks.forEachIndexed { i, t ->
+                val ch = riffChannels[i]
+                if (ch != 9) out(synth, 0xC0 or ch, t.program, 0)
+                out(synth, 0xB0 or ch, 7, if (ch == 9) 100 else 96)
+                out(synth, 0xB0 or ch, 11, 127)
+                out(synth, 0xB0 or ch, 10, 64)
+                synth.channelMix[ch] = 1f
+            }
+            return
+        }
         out(synth, 0xC0 or BASS_CH, style.bassProgram, 0)
         out(synth, 0xC0 or COMP_CH, style.compProgram, 0)
         if (style.padProgram >= 0) out(synth, 0xC0 or PAD_CH, style.padProgram, 0)
@@ -457,6 +620,13 @@ class Band : Sequencer {
         arpIndex = 0
         if (chord == null) chord = Chord(0, intArrayOf(0, 4, 7), "")
         chordChanged = true
+        // style Riffmaker : on part sur l'intro si elle est demandée, sinon sur la partie choisie
+        riffBar = 0
+        riffBreakFrom = -1
+        riffMain = if (riffPart in MAINS) riffPart else "A"
+        riffNext = null
+        riffPart = if (riffStartIntro && riff?.parts?.containsKey("intro") == true) "intro" else riffMain
+        riffStartIntro = false
         take?.let { t -> if (t.t0 < 0) t.t0 = stepStart; if (t.chords.isEmpty()) chord?.let { t.chords.add(stepStart to it.name) } }
         publish()
     }
@@ -469,6 +639,9 @@ class Band : Sequencer {
         for (o in offs) out(synth, 0x80 or o.channel, o.note, 0)
         offs.clear()
         for (ch in intArrayOf(BASS_CH, COMP_CH, PAD_CH)) out(synth, 0xB0 or ch, 123, 0)
+        for (ch in riffChannels) out(synth, 0xB0 or ch, 123, 0)
+        if (riffPart == "fin" || riffPart == "intro") riffPart = riffMain
+        riffNext = null
         endingBar = -1
         publish()
     }
@@ -479,10 +652,13 @@ class Band : Sequencer {
             running = running, armed = armed, chord = chord?.name, style = style.id,
             variation = if (pendingVariation >= 0) pendingVariation else variation, bpm = bpm,
             beat = (step % n) / 4, bar = step / n, parts = parts.toSet(), leftHandOnly = leftHandOnly,
-            ending = endingRequested || endingBar >= 0, autoVary = autoVary, grooves = style.drums.size,
+            ending = endingRequested || endingBar >= 0 || (riff != null && (riffNext == "fin" || riffPart == "fin")), autoVary = autoVary, grooves = style.drums.size,
             recording = take != null,
             recordSeconds = take?.let { t -> if (t.t0 >= 0) (clock - t.t0).coerceAtLeast(0.0).toInt() else 0 } ?: 0,
-        )
+            riffPart = if (riff != null) (if (!running && riffStartIntro) "intro" else riffPart) else null,
+            riffNext = if (riff != null) riffNext else null,
+            loading = loading,
+        ).let { if (riffId != null) it.copy(style = "riff:$riffId") else it }
     }
 
     companion object {
@@ -490,5 +666,6 @@ class Band : Sequencer {
         const val COMP_CH = 11
         const val PAD_CH = 12
         const val LAYER_CH = 13
+        private val MAINS = setOf("A", "B", "C", "D")
     }
 }
