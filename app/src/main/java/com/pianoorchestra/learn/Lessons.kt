@@ -54,6 +54,7 @@ object Lessons {
         Chapter(9, "Rythme et lecture", "Ритм и чтение с листа"),
         Chapter(10, "Improviser plus loin", "Импровизация: дальше"),
         Chapter(11, "Répertoire", "Репертуар"),
+        Chapter(HolidayLessons.CHAPTER, "Noël et Nouvel An", "Рождество и Новый год"),
     )
 
     private const val AU_CLAIR = "C4:1 C4:1 C4:1 D4:1 E4:2 D4:2 C4:1 E4:1 D4:1 D4:1 C4:4 " +
@@ -147,7 +148,7 @@ object Lessons {
             "Am:4 F:4 C:4 G:4 Am:4 F:4 C:4 G:4 Am:4 F:4 C:4 G:2 Am:2", drums = true),
     )
 
-    val all: List<Lesson> by lazy { basics + AdvancedLessons.list }
+    val all: List<Lesson> by lazy { basics + AdvancedLessons.list + HolidayLessons.list }
 
     fun byId(id: String): Lesson? = all.firstOrNull { it.id == id || it.entryId == id }
 

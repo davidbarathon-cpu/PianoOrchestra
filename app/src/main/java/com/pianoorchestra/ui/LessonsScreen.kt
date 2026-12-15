@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.pianoorchestra.App
 import com.pianoorchestra.Practice
 import com.pianoorchestra.R
+import com.pianoorchestra.learn.HolidayLessons
 import com.pianoorchestra.learn.Lessons
 
 /**
@@ -102,12 +103,18 @@ fun LessonsScreen(app: App, lang: String, onBack: () -> Unit, onOpen: (String) -
                     onOpen = { id, pt -> open(id, Practice(id, pt.start, pt.end, tempo = 0.7, wait = true)) },
                     onDismiss = { id, pt -> progress.dismiss(id, pt); ver++ })
             }
-            for (ch in Lessons.chapters.filter { (it.number >= 6) == (level == 1) }) {
+            // les fêtes : dans les deux niveaux, en tête en décembre et en janvier
+            val month = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH)
+            val festive = month == java.util.Calendar.DECEMBER || month == java.util.Calendar.JANUARY
+            val shown = Lessons.chapters.filter { it.number == HolidayLessons.CHAPTER || (it.number >= 6) == (level == 1) }
+                .sortedBy { if (it.number == HolidayLessons.CHAPTER) (if (festive) -1 else 99) else it.number }
+            for (ch in shown) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     SectionTitle("${ch.number}. ${ch.title(lang)}", Modifier.padding(top = 10.dp))
                 }
                 items(Lessons.all.filter { it.chapter == ch.number }, key = { it.id }) { l ->
-                    LessonCard(Lessons.all.filter { it.advanced == l.advanced }.indexOf(l) + 1, l.title(lang), l.text(lang), progress.stars(l.entryId), progress.played(l.entryId)) {
+                    LessonCard(if (l.chapter == HolidayLessons.CHAPTER) Lessons.all.filter { it.chapter == l.chapter }.indexOf(l) + 1
+                        else Lessons.all.filter { it.advanced == l.advanced && it.chapter != HolidayLessons.CHAPTER }.indexOf(l) + 1, l.title(lang), l.text(lang), progress.stars(l.entryId), progress.played(l.entryId)) {
                         open(l.entryId, Practice(l.entryId, tempo = 1.0, wait = true))
                     }
                 }

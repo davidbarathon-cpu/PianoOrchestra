@@ -495,4 +495,9 @@
     <string name="bt_denied">Без разрешения Bluetooth планшет не может найти пианино.</string>
     <string name="bt_none">На этом планшете нет Bluetooth.</string>
     <string name="bt_tip">Включи пианино (Bluetooth включён по умолчанию), затем нажми «Найти пианино»: его название появится здесь — нажми на него.</string>
+    <string name="welcome_music_play">Слушать «%s»</string>
+    <string name="welcome_music_stop">Остановить «%s»</string>
+    <string name="welcome_tune_title">Мелодия, которую оркестр играет под письмом</string>
+    <string name="welcome_tune_none">Нет</string>
+    <string name="welcome_tune_stop">■ Стоп</string>
 </resources>

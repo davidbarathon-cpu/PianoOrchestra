@@ -63,6 +63,10 @@ class Prefs(context: Context) {
     var welcomeRu: String
         get() = sp.getString("welcome_ru", "") ?: ""
         set(v) { sp.edit().putString("welcome_ru", v).apply() }
+    /** L'air joué par l'orchestre sous le message d'accueil (une leçon ; vide : aucun). */
+    var welcomeTune: String
+        get() = sp.getString("welcome_tune", "H02") ?: "H02"
+        set(v) { sp.edit().putString("welcome_tune", v).apply() }
     /** Le décalage du piano mesuré par le calibrage (millisecondes). */
     var inputOffsetMs: Int
         get() = sp.getInt("input_offset_ms", 0)
@@ -251,6 +255,17 @@ class App : Application() {
 
     /** Arrête toute la musique de la tablette (groupe du jeu libre et lecteur). */
     fun stopAllMusic() { band.stop(); player.stop() }
+
+    /** Les airs possibles sous le message d'accueil. */
+    val welcomeTunes = listOf("H02", "A26", "A25", "A28", "A27", "H08")
+
+    /** Jouer un air d'accueil (une leçon, toutes les pistes, piano compris). */
+    fun playTune(id: String) {
+        val l = com.pianoorchestra.learn.Lessons.byId(id) ?: return
+        band.stop()
+        player.load(com.pianoorchestra.player.Song.parse(com.pianoorchestra.learn.Lessons.midi(l), l.titleFr))
+        player.play()
+    }
     val live = LiveInput()
 
     private val _soundState = MutableStateFlow(SoundState.LOADING)

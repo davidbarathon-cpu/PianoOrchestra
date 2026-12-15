@@ -504,4 +504,9 @@
     <string name="bt_denied">Sans l’autorisation Bluetooth, la tablette ne peut pas chercher le piano.</string>
     <string name="bt_none">Cette tablette n’a pas de Bluetooth.</string>
     <string name="bt_tip">Allume le piano (son Bluetooth activé, réglage par défaut), puis touche « Chercher le piano » : son nom apparaît ici, touche-le.</string>
+    <string name="welcome_music_play">Écouter « %s »</string>
+    <string name="welcome_music_stop">Arrêter « %s »</string>
+    <string name="welcome_tune_title">L’air joué par l’orchestre sous le message</string>
+    <string name="welcome_tune_none">Aucun</string>
+    <string name="welcome_tune_stop">■ Arrêter</string>
 </resources>

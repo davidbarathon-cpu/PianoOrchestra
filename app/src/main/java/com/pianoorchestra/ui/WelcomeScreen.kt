@@ -110,6 +110,18 @@ private fun MessagePage(app: App, lang: String, wide: Boolean, onLang: (String) 
     Spacer(Modifier.height(20.dp))
     Text(stringResource(R.string.welcome_signature), color = Po.Gold, fontSize = if (wide) 26.sp else 22.sp,
         fontFamily = Cormorant, fontStyle = FontStyle.Italic)
+    // l'air d'accueil : il commence tout seul, doucement ; on peut l'arrêter
+    val tune = app.prefs.welcomeTune
+    if (tune.isNotBlank() && com.pianoorchestra.learn.Lessons.byId(tune) != null) {
+        val ps by app.player.state.collectAsState()
+        androidx.compose.runtime.LaunchedEffect(tune) { app.playTune(tune) }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { app.player.stop() } }
+        Spacer(Modifier.height(24.dp))
+        val title = com.pianoorchestra.learn.Lessons.byId(tune)!!.title(lang).substringBefore(" — ")
+        Chip("♪  " + stringResource(if (ps.playing) R.string.welcome_music_stop else R.string.welcome_music_play, title), selected = ps.playing) {
+            if (ps.playing) app.player.stop() else app.playTune(tune)
+        }
+    }
     Spacer(Modifier.height(40.dp))
     NextButton(stringResource(R.string.welcome_discover), onNext)
 }

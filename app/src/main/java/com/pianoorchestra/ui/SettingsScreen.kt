@@ -397,6 +397,7 @@ private fun SyncPanel(app: App) {
 
 /** Le message d'accueil (réécrit sur cet appareil si on veut) et « Revoir l'accueil ». */
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun WelcomePanel(app: App) {
     var fr by remember { mutableStateOf(app.prefs.welcomeFr) }
     var ru by remember { mutableStateOf(app.prefs.welcomeRu) }
@@ -415,6 +416,17 @@ private fun WelcomePanel(app: App) {
                 label = { Text("Русский") }, modifier = Modifier.fillMaxWidth(), minLines = 3,
                 colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedTextColor = Po.Text, unfocusedTextColor = Po.Text,
                     focusedBorderColor = Po.Gold, unfocusedBorderColor = Po.Stroke, focusedLabelColor = Po.Gold, unfocusedLabelColor = Po.Muted))
+            // l'air joué sous le message
+            var tune by remember { mutableStateOf(app.prefs.welcomeTune) }
+            Text(stringResource(R.string.welcome_tune_title), color = Po.Text, fontSize = 17.sp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip(stringResource(R.string.welcome_tune_none), selected = tune.isBlank()) { tune = ""; app.prefs.welcomeTune = ""; app.player.stop() }
+                for (id in app.welcomeTunes) {
+                    val l = com.pianoorchestra.learn.Lessons.byId(id) ?: continue
+                    Chip(l.title(app.prefs.lang).substringBefore(" — "), selected = tune == id) { tune = id; app.prefs.welcomeTune = id; app.playTune(id) }
+                }
+                if (tune.isNotBlank()) Chip(stringResource(R.string.welcome_tune_stop), selected = false) { app.player.stop() }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip(stringResource(R.string.welcome_settings_replay), selected = false) {
                     app.prefs.welcomed = false; app.prefs.welcomeStep = 0; shown = true
