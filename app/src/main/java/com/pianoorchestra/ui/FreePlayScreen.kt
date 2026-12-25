@@ -114,10 +114,11 @@ fun FreePlayScreen(app: App, lang: String, onBack: () -> Unit, onIdea: () -> Uni
                         }
                         if (st.chord == null) Text(stringResource(R.string.chord_hint), color = Po.Muted, fontSize = 18.sp)
                         // les temps de la mesure
+                        val heard by app.band.pulse.collectAsState()
                         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             for (b in 0 until style.beats) {
                                 Box(Modifier.size(20.dp).clip(CircleShape).background(
-                                    if (st.running && st.beat == b) (if (b == 0) Po.Gold else Po.Teal) else Color.White.copy(alpha = 0.16f)))
+                                    if (st.running && heard == b) (if (b == 0) Po.Gold else Po.Teal) else Color.White.copy(alpha = 0.16f)))
                             }
                         }
                         Box(

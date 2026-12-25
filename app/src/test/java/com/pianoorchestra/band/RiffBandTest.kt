@@ -69,4 +69,40 @@ class RiffBandTest {
             assertTrue("$id : aucune note coincée ${down.filterValues { it > 0 }.keys}", down.values.all { it == 0 })
         }
     }
+
+    /** Un nouvel accord : les notes tenues de l'accompagnement passent tout de suite dessus (pas à la prochaine attaque). */
+    @Test fun lAccompagnementSuitLAccordToutDeSuite() {
+        for (id in listOf("riff:power_ballade_2", "riff:bossa_2", "ballade", "pop")) {
+            val synth = Synth(sf, 22050)
+            val band = Band()
+            band.riffLoader = { RiffStyle.parse(it, File("src/main/assets/riffstyles/$it.json").readText()) }
+            synth.sequencer = band
+            val down = HashMap<Int, Int>()
+            synth.external = { st, a, b ->
+                val k = st and 0xF0
+                val key = (st and 0x0F) * 128 + a
+                if (k == 0x90 && b > 0) down[key] = (down[key] ?: 0) + 1
+                else if (k == 0x80 || k == 0x90) down[key] = maxOf(0, (down[key] ?: 0) - 1)
+                else if (k == 0xB0 && a == 123) down.keys.filter { it / 128 == (st and 0x0F) }.forEach { down[it] = 0 }
+            }
+            val l = FloatArray(256); val r = FloatArray(256)
+            band.setStyle(id)
+            var guard = 0
+            while (id.startsWith("riff:") && band.currentRiff == null && guard++ < 400) { synth.render(l, r, 256); Thread.sleep(5) }
+            synth.render(l, r, 256)
+            for (x in listOf(48, 52, 55)) band.onLive(0x90, x, 80)        // do majeur
+            repeat(22050 * 3 / 256) { synth.render(l, r, 256) }
+            for (x in listOf(48, 52, 55)) band.onLive(0x80, x, 0)
+            for (x in listOf(50, 53, 57)) band.onLive(0x90, x, 80)        // ré mineur (aucune note commune), au milieu d'un temps
+            repeat(12) { synth.render(l, r, 256) }                        // 0,14 s plus tard : ce qui tient encore a suivi
+            val fa = setOf(2, 5, 9)
+            val wrong = down.filter { (k, v) -> v > 0 && k / 128 != 9 && (k % 128) % 12 !in fa }.keys.map { "${it / 128}:${it % 128}" }
+            assertTrue("$id : encore sur l'ancien accord $wrong", wrong.isEmpty())
+            // et le bouton stop ne laisse rien sonner
+            repeat(22050 * 2 / 256) { synth.render(l, r, 256) }
+            band.startStop()
+            repeat(4) { synth.render(l, r, 256) }
+            assertTrue("$id : des notes restent après stop ${down.filterValues { it > 0 }.keys}", down.filter { (k, v) -> v > 0 && k / 128 != 9 }.isEmpty())
+        }
+    }
 }

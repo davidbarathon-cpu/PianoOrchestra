@@ -287,6 +287,10 @@ class App : Application() {
         audio = AudioEngine(this)
         // le son par l'instrument n'a pas le retard de la sortie audio de la tablette
         player.outputLatency = { if (synth?.external != null) 0.0 else audio.outputLatency }
+        // les points des temps en jeu libre : allumés quand le son sort, pas quand il est calculé
+        band.latency = { if (synth?.external != null) 0.0 else audio.outputLatency }
+        val ui = android.os.Handler(android.os.Looper.getMainLooper())
+        band.onPulse = { b, ms -> ui.postDelayed({ band.showPulse(b) }, ms) }
         player.inputOffset = prefs.inputOffsetMs / 1000.0
 
         midi.addListener { s, a, b ->

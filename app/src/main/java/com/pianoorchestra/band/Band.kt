@@ -83,7 +83,7 @@ class Band : Sequencer {
     private var clock = 0.0
     private var step = 0
     private var stepStart = 0.0
-    private class Off(val time: Double, val channel: Int, val note: Int)
+    private class Off(val time: Double, val channel: Int, val note: Int, val vel: Int = 80)
     private val offs = ArrayList<Off>()
     // des musiciens, pas des machines : les attaques un peu décalées attendent ici leur moment
     private class On(val time: Double, val channel: Int, val note: Int, val vel: Int, val len: Double)
@@ -341,9 +341,11 @@ class Band : Sequencer {
 
         if (chordChanged) {
             chordChanged = false
+            chord?.let { followChord(synth, it) }
             if (riff == null && PartKind.PAD in parts && style.padProgram >= 0) playPad(synth)
         }
         val tEnd = clock + frames.toDouble() / sampleRate
+        curEnd = tEnd
         val stepDur = 60.0 / bpm / 4
         while (true) {
             val swingOff = if (riff == null && style.swing && step % 4 == 2) stepDur * 0.33 else 0.0
@@ -358,7 +360,7 @@ class Band : Sequencer {
             val it = ons.iterator()
             while (it.hasNext()) {
                 val o = it.next()
-                if (o.time < tEnd) { eventTime = o.time; out(synth, 0x90 or o.channel, o.note, o.vel); offs.add(Off(o.time + o.len, o.channel, o.note)); it.remove() }
+                if (o.time < tEnd) { eventTime = o.time; out(synth, 0x90 or o.channel, o.note, o.vel); offs.add(Off(o.time + o.len, o.channel, o.note, o.vel)); it.remove() }
             }
         }
         // fins de notes
@@ -375,6 +377,9 @@ class Band : Sequencer {
 
     private fun doStep(synth: Synth, time: Double) {
         eventTime = time
+        // le point du temps, affiché quand on l'entend (pas quand il est calculé, un peu avant)
+        val inBar = step % (if (riff != null) 16 else style.steps)
+        if (inBar % 4 == 0) pulse(inBar / 4, time)
         riff?.let { riffStep(synth, it, time); return }
         val c = chord ?: Chord(0, intArrayOf(0, 4, 7), "")
         val n = style.steps
@@ -519,7 +524,7 @@ class Band : Sequencer {
                     val at = time + (d - from) * tick
                     val len = (notes[i + 2] * tick).coerceAtLeast(0.03)
                     val ch = riffChannels[notes[i]]
-                    if (at <= clock) { eventTime = at; out(synth, 0x90 or ch, h, notes[i + 3].coerceIn(1, 127)); offs.add(Off(at + len, ch, h)) }
+                    if (at <= clock) { eventTime = at; out(synth, 0x90 or ch, h, notes[i + 3].coerceIn(1, 127)); offs.add(Off(at + len, ch, h, notes[i + 3].coerceIn(1, 127))) }
                     else ons.add(On(at, ch, h, notes[i + 3].coerceIn(1, 127), len))
                 }
             }
@@ -580,7 +585,7 @@ class Band : Sequencer {
         val at = time + drift[ch].coerceAtLeast(0.0) + (if (ch == PAD_CH) 0.006 else 0.0)
         if (at <= clock) {
             out(synth, 0x90 or ch, n, v)
-            offs.add(Off(at + len, ch, n))
+            offs.add(Off(at + len, ch, n, v))
         } else ons.add(On(at, ch, n, v, len))
     }
 
@@ -652,6 +657,7 @@ class Band : Sequencer {
 
     private fun stopNow(synth: Synth) {
         running = false
+        pulse(-1, clock)
         releasePad(synth)
         ons.clear()
         lastVoicing.clear()
@@ -663,6 +669,55 @@ class Band : Sequencer {
         riffNext = null
         endingBar = -1
         publish()
+    }
+
+    /**
+     * L'accord change : comme un clavier arrangeur, les notes de l'accompagnement qui tiennent encore passent tout de
+     * suite sur le nouvel accord (la basse sur la nouvelle fondamentale), au lieu d'attendre leur prochaine attaque.
+     */
+    private fun followChord(synth: Synth, c: Chord) {
+        val pcs = c.intervals.map { Math.floorMod(c.root + it, 12) }.toSet()
+        fun target(n: Int, bass: Boolean): Int {
+            val ok = if (bass) setOf(Math.floorMod(c.root, 12)) else pcs
+            return (0..6).flatMap { listOf(n - it, n + it) }.first { Math.floorMod(it, 12) in ok }
+        }
+        val now = clock
+        val moved = ArrayList<Off>()
+        val it = offs.iterator()
+        while (it.hasNext()) {
+            val o = it.next()
+            if (o.channel == 9 || o.channel == PAD_CH && riff == null) continue     // batterie ; la nappe a déjà suivi
+            if (o.time - now < 0.12 || Math.floorMod(o.note, 12) in pcs) continue   // elle finit, ou elle va déjà
+            val bass = o.channel == BASS_CH || o.note < 48
+            val n = target(o.note, bass)
+            eventTime = now
+            out(synth, 0x80 or o.channel, o.note, 0)
+            it.remove()
+            if (offs.any { x -> x.channel == o.channel && x.note == n } || moved.any { x -> x.channel == o.channel && x.note == n }) continue
+            out(synth, 0x90 or o.channel, n, (o.vel * 0.85).toInt().coerceIn(1, 127))
+            moved.add(Off(o.time, o.channel, n, o.vel))
+        }
+        offs.addAll(moved)
+        // les attaques déjà prévues (quelques millisecondes plus tard) suivent aussi
+        for (i in ons.indices) {
+            val o = ons[i]
+            if (o.channel != 9 && Math.floorMod(o.note, 12) !in pcs) ons[i] = On(o.time, o.channel, target(o.note, o.channel == BASS_CH || o.note < 48), o.vel, o.len)
+        }
+    }
+
+    /** Le temps de la mesure qu'on entend : le point qui s'allume sous l'accord (-1 : arrêté). */
+    private val _pulse = MutableStateFlow(-1)
+    val pulse: StateFlow<Int> = _pulse
+    private var curEnd = 0.0
+    /** Fourni par l'application : afficher ce temps dans [delayMs] (le temps que le son sorte du haut-parleur). */
+    @Volatile var onPulse: ((Int, Long) -> Unit)? = null
+    /** Le retard du son (secondes) : du calcul de la note à sa sortie du haut-parleur. */
+    @Volatile var latency: () -> Double = { 0.0 }
+    fun showPulse(beat: Int) { _pulse.value = beat }
+    private fun pulse(beat: Int, time: Double) {
+        val delay = ((latency() - (curEnd - time)) * 1000).toLong().coerceAtLeast(0)
+        val cb = onPulse
+        if (cb == null) _pulse.value = beat else cb(beat, delay)
     }
 
     private fun publish() {
